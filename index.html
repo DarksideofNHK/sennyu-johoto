@@ -696,19 +696,25 @@ const MAT_OUT = {
   const [bx0, by0, bx1, by1] = D.bbox; const ccx = (bx0 + bx1) / 2, ccy = (by0 + by1) / 2;
   trees.sort((a, b) => Math.hypot(a[0] - ccx, a[1] - ccy) - Math.hypot(b[0] - ccx, b[1] - ccy));
   const N = Math.min(trees.length, 16000);
-  const crown = new THREE.IcosahedronGeometry(1, 1); crown.scale(1, 1.15, 1); crown.translate(0, 1.0, 0);
-  const trunk = new THREE.CylinderGeometry(0.16, 0.26, 1, 5); trunk.translate(0, 0.5, 0);
-  const tc = new THREE.InstancedMesh(crown, toon('#ffffff'), N), tt = new THREE.InstancedMesh(trunk, toon('#5b4636'), N);
+  // 近い木（NN 本）は丸い冠＋影、遠い木は 20 面の冠で影なし（三角形の数を抑える）
+  const NN = Math.min(N, 2500);
+  const mkCrown = d => { const g = new THREE.IcosahedronGeometry(1, d); g.scale(1, 1.15, 1); g.translate(0, 1.0, 0); return g; };
+  const trunk = new THREE.CylinderGeometry(0.16, 0.26, 1, 5, 1, true); trunk.translate(0, 0.5, 0);
+  const crownMat = toon('#ffffff'), trunkMat = toon('#5b4636');
   const M4 = new THREE.Matrix4(), q = new THREE.Quaternion(), col = new THREE.Color();
   const greens = ['#3f7d3d', '#4d8c45', '#356e3a', '#5a9550', '#2f6635', '#6b9a4f'];
-  for (let i = 0; i < N; i++) {
-    const [x, y, r] = trees[i]; const R = 2.4 + r * 2.4, Ht = 3 + r * 4;
-    M4.compose(new THREE.Vector3(x, D.ground_z + Ht * 0.75, -y), q, new THREE.Vector3(R, R * (0.9 + r * 0.4), R)); tc.setMatrixAt(i, M4);
-    M4.compose(new THREE.Vector3(x, D.ground_z, -y), q, new THREE.Vector3(1 + r * 0.6, Ht, 1 + r * 0.6)); tt.setMatrixAt(i, M4);
-    col.set(greens[Math.floor(r * 997) % greens.length]).multiplyScalar(0.85 + ((r * 7919) % 1) * 0.3); tc.setColorAt(i, col);
+  window.TREES = [];
+  for (const [a, b, d, cast, lo] of [[0, NN, 1, true, NN], [NN, N, 0, false, Math.max(0, 3500 - NN)]]) {
+    const n = b - a; if (n <= 0) continue;
+    const tc = new THREE.InstancedMesh(mkCrown(d), crownMat, n), tt = new THREE.InstancedMesh(trunk, trunkMat, n);
+    for (let i = 0; i < n; i++) {
+      const [x, y, r] = trees[a + i]; const R = 2.4 + r * 2.4, Ht = 3 + r * 4;
+      M4.compose(new THREE.Vector3(x, D.ground_z + Ht * 0.75, -y), q, new THREE.Vector3(R, R * (0.9 + r * 0.4), R)); tc.setMatrixAt(i, M4);
+      M4.compose(new THREE.Vector3(x, D.ground_z, -y), q, new THREE.Vector3(1 + r * 0.6, Ht, 1 + r * 0.6)); tt.setMatrixAt(i, M4);
+      col.set(greens[Math.floor(r * 997) % greens.length]).multiplyScalar(0.85 + ((r * 7919) % 1) * 0.3); tc.setColorAt(i, col);
+    }
+    for (const m of [tc, tt]) { m.userData.n = n; m.userData.lo = lo; m.castShadow = cast; m.receiveShadow = true; outside.add(m); TREES.push(m); }
   }
-  for (const m of [tc, tt]) { m.userData.n = N; m.userData.lo = Math.min(N, 3500); m.castShadow = true; m.receiveShadow = true; outside.add(m); }
-  window.TREES = [tc, tt];
   if (!Q.hi) TREES.forEach(m => m.count = m.userData.lo);
   // まわりの建物（建物ごとに色と窓の割り付けを変える・屋根は別の材料）
   const cw = [], cr = [];
@@ -892,10 +898,7 @@ function buildFloor(fn) {
       img.data[o] = col.r * 255; img.data[o + 1] = col.g * 255; img.data[o + 2] = col.b * 255; img.data[o + 3] = 120;
     }
     c.putImageData(img, 0, 0);
-    // 25cm の格子の段々が近くで目立つので、2 倍に広げてぼかす
-    const cv2 = document.createElement('canvas'); cv2.width = GW * 2; cv2.height = GH * 2; const c2 = cv2.getContext('2d');
-    c2.filter = 'blur(1.6px)'; c2.imageSmoothingEnabled = true; c2.drawImage(cv, 0, 0, GW * 2, GH * 2);
-    const t = new THREE.CanvasTexture(cv2); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
     const pw = GW * RES, ph = GH * RES;
     const pl = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, fog: true }));
     pl.rotation.x = -Math.PI / 2; pl.position.set(G.x0 + pw / 2, z + 0.03, -(G.y0 + ph / 2)); pl.renderOrder = 1;
