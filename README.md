@@ -3,6 +3,7 @@
 情報棟の 3D データ（`opus_tour/build/scene_p6.json`）を three.js で組み立てた、三人称の探検ゲーム。生活者が取材メモ 8 枚を集めて屋上へ行く。
 
 - 開き方：Claude の launch 設定 `nhk-3d`（ポート 8733）→ http://localhost:8733/web/game/
+- GitHub：DarksideofNHK/sennyu-johoto（非公開・2026-12-05）。このフォルダがそのまま git の作業場所
 - 元の図面は公開の仕様書（2026-12-05 ユーザー確認）。公開するときは出典の表示（PLATEAU・OpenStreetMap・機械生成の絵）を消さない
 - 画面の部屋名は種類名（「副調整室」など）。図面どおりの名前は一時停止画面の切り替えで出る（録画に入れない）
 
