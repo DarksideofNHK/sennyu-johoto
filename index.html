@@ -661,7 +661,8 @@ const MAT_OUT = {
   park: toon('#4f8a4c'),
   city: fx(toon('#e4e6ea'), 'city'),
   cityRoof: toon('#a7adb6'),
-  tower: fx(glassStd('#6d8aa6'), 'tower'),
+  // 塔のガラスは色を塗らず空の映り込みで決まる（昼は青・夕方は灰〜橙）
+  tower: fx(glassStd('#9aa0a7', { metalness: 0.82, roughness: 0.06 }), 'tower'),
   concrete: fx(toon('#d9caa9'), 'concrete'),
   grid: fx(toon('#4b3628'), 'grid'),
   nhk: fx(toon('#d3d6da'), 'city'),
@@ -813,7 +814,7 @@ if (D.campus && D.campus.length) {
 }
 // 外殻（階ごと）
 const FACADE_MAT = {
-  ribbed: fx(toon('#a7b0ba'), 'panel'), darkbox: fx(toon('#4a4f58'), 'darkbox'), glassband: fx(glassStd('#7894ab'), 'glass'),
+  ribbed: fx(toon('#a7b0ba'), 'panel'), darkbox: fx(toon('#4a4f58'), 'darkbox'), glassband: fx(glassStd('#9aa1a9', { metalness: 0.75 }), 'glass'),
   terrace_glass: new THREE.MeshStandardMaterial({ color: '#b5d5ea', metalness: 0.25, roughness: 0.04, transparent: true, opacity: 0.38, depthWrite: false }),
   louver_dark: fx(toon('#353840'), 'louver'),
 };
