@@ -1,0 +1,10 @@
+届かない部屋（種類名がある部屋だけ・機械室など除く）
+1F	汎用スタジオ	1F:R34	studio
+1F	汎用スタジオ	1F:R36	studio
+1F	汎用スタジオ	1F:R47	studio
+2F	廊下	2F:R10	corridor
+3F	生字幕ブース	3F:R29	booth
+4F	アナウンスブース	4F:R24	booth
+9F	副調整室	9F:R22	subcontrol
+9F	ラジオ音声スタジオ	9F:R23	studio
+9F	ラジオ音声スタジオ	9F:R26	studio

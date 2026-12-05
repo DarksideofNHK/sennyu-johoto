@@ -1,0 +1,2022 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>潜入！情報棟</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+1p:wght@500;800;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  --navy:#14213d; --navy2:#1d3461; --yellow:#ffd400; --red:#e63946; --ink:#0b1020; --paper:#fff8e6;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--ink);font-family:"M PLUS 1p",sans-serif;color:#fff;user-select:none;-webkit-user-select:none;touch-action:none}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+.hud{position:fixed;pointer-events:none;z-index:5}
+body.intitle .hud,body.intitle #pad,body.intitle #btns{visibility:hidden}
+body.talking #tv .lt,body.talking #tv .tick{display:none}
+body.onview #place,body.onview #mm,body.onview #stats,body.onview #date{visibility:hidden}
+/* 左上：階＋場所名 */
+#place{left:16px;top:16px;display:flex;align-items:stretch;transform:skewX(-10deg);filter:drop-shadow(3px 3px 0 rgba(0,0,0,.55))}
+#place .fl{background:var(--yellow);color:var(--navy);font-family:"Dela Gothic One";font-size:26px;padding:4px 14px 2px;border:3px solid var(--ink)}
+#place .nm{background:var(--navy);color:#fff;font-weight:900;font-size:20px;padding:7px 16px 4px;border:3px solid var(--ink);border-left:none;min-width:120px;display:flex;align-items:center}
+#place .nm span{transform:skewX(10deg);display:inline-block}
+#place .fl span{transform:skewX(10deg);display:inline-block}
+/* 右上：ミニマップと数 */
+#mm{right:16px;top:16px;width:200px;height:200px;border-radius:50%;border:4px solid var(--yellow);box-shadow:0 0 0 4px var(--ink),6px 6px 0 4px rgba(0,0,0,.4);background:rgba(11,16,32,.75);overflow:hidden}
+#stats{right:16px;top:232px;text-align:right;display:flex;flex-direction:column;gap:6px;align-items:flex-end}
+.chip{background:var(--ink);border:3px solid var(--yellow);color:#fff;font-weight:900;font-size:15px;padding:3px 12px;transform:skewX(-10deg)}
+.chip b{color:var(--yellow);font-family:"Dela Gothic One";font-size:19px;font-weight:400}
+.chip i{font-style:normal;display:inline-block;transform:skewX(10deg)}
+#date{right:232px;top:20px;text-align:right;font-family:"Dela Gothic One";line-height:1;color:#fff;text-shadow:3px 3px 0 var(--ink),-1px -1px 0 var(--ink)}
+#date .d{font-size:40px;color:var(--yellow)}
+#date .w{font-size:16px;display:block;margin-top:4px}
+/* 調べる */
+#prompt{left:50%;bottom:150px;transform:translateX(-50%) skewX(-10deg);background:var(--yellow);color:var(--navy);font-weight:900;font-size:20px;padding:6px 18px;border:3px solid var(--ink);display:none;box-shadow:5px 5px 0 rgba(0,0,0,.45)}
+#prompt span{display:inline-block;transform:skewX(10deg)}
+#prompt kbd{background:var(--navy);color:var(--yellow);font-family:"Dela Gothic One";padding:0 7px;margin-right:8px;border-radius:3px;font-size:16px}
+/* 部屋に入ったときの帯 */
+#banner{left:0;top:34%;width:100%;pointer-events:none;opacity:0;transition:opacity .25s}
+#banner .band{margin-left:-40px;width:max-content;max-width:90%;background:var(--navy);border-top:5px solid var(--yellow);border-bottom:5px solid var(--yellow);padding:10px 60px 8px 70px;transform:skewX(-14deg) translateX(-110%);transition:transform .35s cubic-bezier(.2,.9,.3,1.2)}
+#banner.on{opacity:1}
+#banner.on .band{transform:skewX(-14deg) translateX(0)}
+#banner .t{font-family:"Dela Gothic One";font-size:46px;color:#fff;text-shadow:4px 4px 0 var(--red);display:inline-block;transform:skewX(14deg)}
+#banner .s{font-weight:900;color:var(--yellow);font-size:16px;display:block;transform:skewX(14deg);letter-spacing:.2em}
+/* 会話 */
+#talk{left:0;right:0;bottom:0;height:200px;display:none;pointer-events:auto;z-index:8}
+#talk .por{position:absolute;bottom:0;height:330px;width:auto;filter:drop-shadow(6px 6px 0 rgba(0,0,0,.5));transition:transform .2s}
+#talk .por.l{left:max(8px,calc(50% - 560px))}
+#talk .por.r{right:max(8px,calc(50% - 560px))}
+#talk .box{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);width:min(760px,calc(100% - 24px));min-height:128px;background:rgba(11,16,32,.93);border:4px solid var(--yellow);box-shadow:8px 8px 0 rgba(0,0,0,.5);padding:26px 26px 16px;font-size:21px;font-weight:800;line-height:1.6}
+#talk .who{position:absolute;left:18px;top:-24px;background:var(--yellow);color:var(--navy);font-weight:900;font-size:18px;padding:3px 18px;transform:skewX(-12deg);border:3px solid var(--ink)}
+#talk .who span{display:inline-block;transform:skewX(12deg)}
+#talk .who.kage{background:var(--red);color:#fff}
+#talk .nx{position:absolute;right:16px;bottom:8px;color:var(--yellow);font-size:16px;animation:bob .7s infinite alternate}
+@keyframes bob{to{transform:translateY(4px)}}
+/* 階の選択 */
+#menu{left:50%;top:50%;transform:translate(-50%,-50%);display:none;pointer-events:auto;z-index:9}
+#menu h3{margin:0 0 10px;font-family:"Dela Gothic One";font-weight:400;font-size:28px;color:var(--yellow);text-shadow:3px 3px 0 var(--ink);transform:skewX(-10deg)}
+#menu .it{width:260px;margin:5px 0;background:var(--navy);border:3px solid var(--ink);padding:6px 16px;font-family:"Dela Gothic One";font-size:22px;transform:skewX(-10deg);cursor:pointer;transition:transform .12s,background .12s;box-shadow:4px 4px 0 rgba(0,0,0,.45)}
+#menu .it span{display:inline-block;transform:skewX(10deg)}
+#menu .it small{font-family:"M PLUS 1p";font-weight:800;font-size:13px;margin-left:10px;opacity:.85}
+#menu .it.sel{background:var(--yellow);color:var(--navy);transform:skewX(-10deg) translateX(18px)}
+#menu .it.cur{opacity:.45}
+#menu .hint{font-size:13px;margin-top:10px;opacity:.8}
+/* 場面転換 */
+#wipe{inset:0;z-index:20;background:repeating-linear-gradient(-55deg,var(--navy) 0 60px,var(--navy2) 60px 120px);clip-path:polygon(0 0,0 0,0 100%,0 100%);display:flex;align-items:center;justify-content:center}
+#wipe .big{font-family:"Dela Gothic One";font-size:110px;color:var(--yellow);text-shadow:8px 8px 0 var(--red);transform:skewX(-10deg)}
+/* 取材メモ GET */
+#get{left:50%;top:42%;transform:translate(-50%,-50%) rotate(-8deg) scale(0);transition:transform .3s cubic-bezier(.2,1.6,.4,1);z-index:7;text-align:center}
+#get.on{transform:translate(-50%,-50%) rotate(-8deg) scale(1)}
+#get .a{font-family:"Dela Gothic One";font-size:64px;color:var(--yellow);text-shadow:5px 5px 0 var(--red),-2px -2px 0 var(--ink),2px -2px 0 var(--ink)}
+#get .b{font-weight:900;font-size:20px;background:var(--ink);display:inline-block;padding:2px 14px}
+/* タイトル */
+#title{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 60%,rgba(20,33,61,.55),rgba(11,16,32,.96));cursor:pointer}
+#title .logo{font-family:"Dela Gothic One";font-size:min(15vw,120px);line-height:1;color:#fff;text-shadow:7px 7px 0 var(--red),-3px -3px 0 var(--ink);transform:skewX(-10deg) rotate(-4deg)}
+#title .logo em{font-style:normal;color:var(--yellow)}
+#title .sub{margin-top:22px;background:var(--yellow);color:var(--navy);font-weight:900;font-size:min(5vw,24px);padding:4px 22px;transform:skewX(-10deg);border:3px solid var(--ink)}
+#title .press{margin-top:48px;font-family:"Dela Gothic One";font-size:22px;letter-spacing:.2em;animation:blink 1s infinite steps(2)}
+#title .note{position:absolute;bottom:18px;font-size:12px;opacity:.7;text-align:center;line-height:1.7;padding:0 16px}
+#title .stripe{position:absolute;left:-10%;width:120%;height:26px;background:repeating-linear-gradient(90deg,var(--yellow) 0 40px,var(--ink) 40px 80px);opacity:.9}
+@keyframes blink{50%{opacity:0}}
+#loading{position:fixed;left:50%;bottom:60px;transform:translateX(-50%);z-index:31;font-weight:800;font-size:14px;opacity:.8}
+/* 一時停止 */
+#pause{position:fixed;inset:0;z-index:25;background:rgba(11,16,32,.82);display:none;align-items:center;justify-content:center;pointer-events:auto}
+#pause .pan{background:var(--navy);border:4px solid var(--yellow);padding:22px 28px;max-width:520px;width:calc(100% - 32px);box-shadow:10px 10px 0 rgba(0,0,0,.5)}
+#pause h2{margin:0 0 12px;font-family:"Dela Gothic One";font-weight:400;color:var(--yellow);font-size:30px}
+#pause table{border-collapse:collapse;font-size:15px;width:100%}
+#pause td{padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.12)}
+#pause td:first-child{color:var(--yellow);font-weight:900;white-space:nowrap}
+#pause label{display:flex;gap:8px;align-items:center;margin:8px 0;font-weight:800;cursor:pointer}
+#pause button{margin-top:14px;background:var(--yellow);color:var(--navy);border:3px solid var(--ink);font-weight:900;font-size:16px;padding:6px 18px;cursor:pointer;font-family:inherit}
+#pause .small{font-size:12px;opacity:.7;margin-top:12px;line-height:1.6}
+/* 霧 */
+#fogfx{position:fixed;inset:0;pointer-events:none;z-index:4;opacity:0;transition:opacity .6s;background:repeating-linear-gradient(0deg,rgba(0,0,0,.08) 0 2px,transparent 2px 4px),radial-gradient(ellipse at center,transparent 40%,rgba(60,40,0,.55))}
+#vign{position:fixed;inset:0;pointer-events:none;z-index:3;background:radial-gradient(ellipse at center,transparent 55%,rgba(5,8,20,.55))}
+/* 結果 */
+#result{position:fixed;inset:0;z-index:26;display:none;align-items:center;justify-content:center;background:rgba(11,16,32,.6);pointer-events:auto}
+#result .pan{background:var(--paper);color:var(--navy);border:5px solid var(--ink);box-shadow:12px 12px 0 var(--red);padding:24px 34px;transform:rotate(-2deg);max-width:520px;width:calc(100% - 40px)}
+#result h2{font-family:"Dela Gothic One";font-weight:400;font-size:44px;margin:0;color:var(--red)}
+#result p{font-weight:800;font-size:17px;margin:6px 0}
+#result button{margin-top:14px;background:var(--navy);color:var(--yellow);border:3px solid var(--ink);font-weight:900;font-size:16px;padding:6px 18px;cursor:pointer;font-family:inherit}
+/* スマホ操作 */
+#pad{position:fixed;left:18px;bottom:18px;width:140px;height:140px;border-radius:50%;background:rgba(20,33,61,.45);border:3px solid rgba(255,212,0,.7);display:none;z-index:6;pointer-events:auto}
+#pad .k{position:absolute;left:45px;top:45px;width:50px;height:50px;border-radius:50%;background:var(--yellow);border:3px solid var(--ink)}
+#btns{position:fixed;right:18px;bottom:24px;display:none;flex-direction:column;gap:12px;z-index:6;pointer-events:auto}
+#btns div{width:78px;height:78px;border-radius:50%;background:var(--yellow);color:var(--navy);border:3px solid var(--ink);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:15px;box-shadow:4px 4px 0 rgba(0,0,0,.45)}
+#btns .dash{background:var(--navy);color:var(--yellow);border-color:var(--yellow)}
+#mapbig{position:fixed;inset:5%;z-index:12;display:none;background:rgba(11,16,32,.92);border:4px solid var(--yellow);pointer-events:auto}
+#mapbig canvas{width:100%;height:100%}
+#mapbig .cap{position:absolute;left:14px;top:10px;font-family:"Dela Gothic One";color:var(--yellow);font-size:24px}
+/* じっくり見る：テレビの画面・ファインダー・スイッチング */
+#tv{position:fixed;inset:0;pointer-events:none;z-index:4;display:none}
+#tv .live{position:absolute;left:4%;top:6%;background:var(--red);color:#fff;font-family:"Dela Gothic One";font-size:22px;padding:2px 14px;animation:blink 1s infinite steps(2)}
+#tv .lt{position:absolute;left:6%;bottom:20%;transform:skewX(-10deg)}
+#tv .lt .a{background:var(--yellow);color:var(--navy);font-weight:900;font-size:15px;padding:2px 14px;display:inline-block}
+#tv .lt .b{background:var(--navy);color:#fff;font-family:"Dela Gothic One";font-size:34px;padding:4px 22px;border-left:8px solid var(--red)}
+#tv .tick{position:absolute;left:0;right:0;bottom:13%;background:rgba(11,16,32,.85);color:#fff;font-weight:800;font-size:16px;padding:5px 0;white-space:nowrap;overflow:hidden}
+#tv .tick span{display:inline-block;padding-left:100%;animation:tick 18s linear infinite}
+@keyframes tick{to{transform:translateX(-100%)}}
+#vf{position:fixed;inset:0;pointer-events:none;z-index:4;display:none;border:28px solid rgba(0,0,0,.55)}
+#vf .c{position:absolute;width:40px;height:40px;border:3px solid #fff}
+#vf .t{position:absolute;left:30px;top:22px;font-family:"Dela Gothic One";color:#fff;font-size:24px;text-shadow:2px 2px 0 #000}
+#vf .rec{position:absolute;right:30px;top:22px;color:var(--red);font-weight:900;font-size:18px}
+#vf .x{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px;border:2px solid rgba(255,255,255,.7);border-radius:50%}
+#vf .b{position:absolute;left:50%;bottom:24px;transform:translateX(-50%);font-weight:800;font-size:14px;background:rgba(0,0,0,.5);padding:3px 12px}
+#cue{left:50%;bottom:calc(7% + 88px);transform:translateX(-50%);text-align:center;display:none;z-index:9}
+#cue .a{font-family:"Dela Gothic One";font-size:72px;line-height:1;text-shadow:6px 6px 0 var(--ink),-2px -2px 0 var(--ink)}
+#cue .b{margin-top:6px;font-weight:900;font-size:18px;background:var(--ink);display:inline-block;padding:2px 14px}
+#cue .bar{margin:10px auto 0;width:280px;height:10px;background:rgba(0,0,0,.5);border:2px solid var(--ink)}
+#cue .bar i{display:block;height:100%;width:0;background:var(--yellow)}
+#cue.pop .a{animation:pop .25s cubic-bezier(.2,1.6,.4,1)}
+@keyframes pop{from{transform:scale(.4)}to{transform:scale(1)}}
+#swbtns{position:fixed;left:50%;bottom:7%;transform:translateX(-50%);display:none;gap:18px;z-index:9;pointer-events:auto}
+#swbtns div{width:96px;height:72px;background:#2a3040;border:4px solid var(--ink);box-shadow:0 6px 0 #0b1020;color:#fff;font-family:"Dela Gothic One";font-size:30px;display:flex;align-items:center;justify-content:center;cursor:pointer;border-radius:8px}
+#swbtns div small{font-size:12px;font-family:"M PLUS 1p";font-weight:900;margin-right:4px}
+#swbtns div:active{transform:translateY(4px);box-shadow:0 2px 0 #0b1020;background:var(--red)}
+/* 戦い */
+#battle{position:fixed;inset:0;z-index:15;display:none;overflow:hidden;pointer-events:auto;background:repeating-linear-gradient(-35deg,rgba(20,33,61,.93) 0 70px,rgba(29,52,97,.93) 70px 140px);background-size:200% 200%;animation:bgs 6s linear infinite}
+#battle.boss{background:repeating-linear-gradient(-35deg,rgba(58,8,20,.94) 0 70px,rgba(104,16,34,.94) 70px 140px);background-size:200% 200%}
+@keyframes bgs{to{background-position:400px 0}}
+#battle .slash{position:absolute;left:-10%;width:120%;height:90px;background:var(--red);opacity:.85;transform:rotate(-8deg);top:58%;box-shadow:0 8px 0 var(--ink)}
+#battle.boss .slash{background:var(--yellow)}
+#bEnBox{position:absolute;left:50%;top:2.5%;transform:translateX(-50%) skewX(-10deg);background:var(--ink);border:3px solid var(--yellow);padding:6px 18px;min-width:320px;text-align:center;z-index:2}
+#bEnBox>*{transform:skewX(10deg)}
+#bEnName{font-family:"Dela Gothic One";font-size:26px;color:#fff}
+#bEnBar{height:12px;background:#333;border:2px solid #000;margin:4px 0}
+#bEnHp{height:100%;background:linear-gradient(90deg,var(--red),#ff8a5b);transition:width .35s}
+#bEnWeak{font-size:13px;font-weight:900;color:var(--yellow)}
+#bEn{position:absolute;left:50%;top:13%;height:56%;transform:translateX(-50%);display:flex;justify-content:center;z-index:1}
+#bEnImg{height:100%;filter:drop-shadow(0 0 22px rgba(181,23,158,.85)) drop-shadow(10px 10px 0 rgba(0,0,0,.5));transition:transform .2s,filter .3s}
+#battle.boss #bEn{height:62%;top:10%}
+#bEnImg.in{animation:enin .45s cubic-bezier(.2,1.5,.4,1)}
+@keyframes enin{from{transform:translateY(-60px) scale(.6);opacity:0}}
+#bEnImg.atk{transform:scale(1.12) translateY(20px)}
+#bEnImg.down{filter:grayscale(1) brightness(.7);transform:rotate(8deg) translateY(30px)}
+.hit{animation:hit .35s}
+@keyframes hit{20%{transform:translateX(calc(-50% - 14px))}40%{transform:translateX(calc(-50% + 12px))}60%{transform:translateX(calc(-50% - 8px))}100%{transform:translateX(-50%)}}
+#bMe.hit{animation:hit2 .35s}
+@keyframes hit2{20%{transform:translateX(-12px) skewX(-8deg)}50%{transform:translateX(10px) skewX(-8deg)}}
+.dmg{position:absolute;left:50%;top:30%;font-family:"Dela Gothic One";font-size:64px;text-shadow:4px 4px 0 #000,-2px -2px 0 #000;animation:dmg 1s forwards;pointer-events:none;z-index:5}
+@keyframes dmg{from{transform:translate(-50%,10px) scale(.5);opacity:0}20%{transform:translate(-50%,-10px) scale(1.15);opacity:1}to{transform:translate(-50%,-70px);opacity:0}}
+#bMsg{position:absolute;left:0;right:0;top:calc(58% + 26px);text-align:center;font-weight:900;font-size:24px;color:#fff;text-shadow:3px 3px 0 #000;z-index:3;padding:0 20px;transform:rotate(-8deg)}
+#bMsg.pop{animation:mpop .2s}
+@keyframes mpop{from{transform:rotate(-8deg) scale(.85);opacity:.3}}
+#bMe{position:absolute;left:2%;bottom:3%;display:flex;align-items:flex-end;gap:10px;transform:skewX(-8deg);z-index:3}
+#bPor{height:min(34vh,260px);filter:drop-shadow(6px 6px 0 rgba(0,0,0,.5));transform:skewX(8deg)}
+#bMe .st{background:var(--ink);border:3px solid var(--yellow);padding:8px 14px 10px;min-width:230px;margin-bottom:12px}
+#bMe .st>*{transform:skewX(8deg)}
+#bMe .nm{font-family:"Dela Gothic One";color:var(--yellow);font-size:20px}
+#bMe .row{display:flex;align-items:center;gap:8px;font-weight:900;font-size:14px;margin-top:4px}
+#bMe .bar{flex:1;height:10px;background:#333;border:2px solid #000}
+#bMe .bar i{display:block;height:100%;transition:width .35s}
+#bCmd{position:absolute;right:3%;bottom:4%;display:flex;flex-direction:column;gap:7px;align-items:flex-end;z-index:4}
+#bCmd .c{background:var(--navy);border:3px solid var(--ink);color:#fff;padding:5px 22px 5px 18px;min-width:250px;transform:skewX(-12deg);cursor:pointer;box-shadow:5px 5px 0 rgba(0,0,0,.5);transition:transform .1s,background .1s}
+#bCmd .c span{display:block;transform:skewX(12deg);font-family:"Dela Gothic One";font-size:22px}
+#bCmd .c small{display:block;font-family:"M PLUS 1p";font-weight:800;font-size:11px;opacity:.8}
+#bCmd .c.sel{background:var(--yellow);color:var(--navy);transform:skewX(-12deg) translateX(-22px)}
+#bCmd .c.off{opacity:.4}
+#bCmd .c.back{min-width:140px;background:#333}
+#bFlash{position:absolute;inset:0;background:var(--red);opacity:0;pointer-events:none;z-index:6}
+#bFlash.on{animation:fl .3s}
+@keyframes fl{30%{opacity:.45}}
+#bVs{position:absolute;inset:0;z-index:7;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.6)}
+#bVs.on{display:flex}
+#bVs .t{font-family:"Dela Gothic One";font-size:min(16vw,150px);color:var(--yellow);text-shadow:8px 8px 0 var(--red),-3px -3px 0 #000;transform:skewX(-12deg);animation:vs 2.4s}
+@keyframes vs{0%{transform:skewX(-12deg) translateX(120%)}18%{transform:skewX(-12deg) translateX(0)}82%{transform:skewX(-12deg) translateX(0)}100%{transform:skewX(-12deg) translateX(-140%)}}
+@media (max-height:500px){#bCmd{gap:4px;bottom:3%}#bCmd .c{min-width:180px;padding:2px 14px}#bCmd .c span{font-size:16px}#bCmd .c small{display:none}#bEnBox{left:36%;min-width:220px;padding:3px 12px}#bMe .st{min-width:160px}#bPor{height:30vh}}
+@media (max-width:700px){#bCmd .c{min-width:170px;padding:4px 14px}#bCmd .c span{font-size:17px}#bMe .st{min-width:150px}#bPor{height:22vh}#bMsg{font-size:17px}#bEnBox{min-width:240px}}
+@media (max-width:700px){
+  #mm{width:130px;height:130px;right:10px;top:10px}
+  #stats{top:150px;right:10px}
+  #date{display:none}
+  #place{left:10px;top:10px}
+  #place .fl{font-size:20px}#place .nm{font-size:15px;min-width:80px}
+  #talk .por{height:190px}
+  #talk .box{font-size:16px;bottom:12px;min-height:110px;padding:22px 16px 14px}
+  #banner .t{font-size:30px}
+  #wipe .big{font-size:72px}
+  #prompt{bottom:190px;font-size:16px}
+}
+.cred{font-size:10px;opacity:.7}
+</style>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+               "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
+</script>
+</head>
+<body class="intitle">
+<canvas id="c"></canvas>
+<div id="vign"></div>
+<div id="fogfx"></div>
+
+<div id="place" class="hud"><div class="fl"><span id="plF">3F</span></div><div class="nm"><span id="plN">外</span></div></div>
+<div id="date" class="hud"><span class="d">12/5</span><span class="w">FRI ／ 晴れ</span></div>
+<div id="mm" class="hud"><canvas id="mmc" width="400" height="400" style="width:100%;height:100%"></canvas></div>
+<div id="stats" class="hud">
+  <div class="chip"><i>取材メモ <b id="stMemo">0</b> / <span id="stMemoN">8</span></i></div>
+  <div class="chip"><i>見つけた場所 <b id="stRoom">0</b></i></div>
+  <div class="chip"><i>Lv <b id="stLv">1</b>　体力 <b id="stHP" style="font-size:15px">100</b>　気力 <b id="stSP" style="font-size:15px">30</b></i></div>
+</div>
+<div id="prompt" class="hud"><span><kbd>E</kbd><b id="prT">調べる</b></span></div>
+<div id="banner" class="hud"><div class="band"><span class="s" id="bnS">4F</span><span class="t" id="bnT">ニュースフロア</span></div></div>
+<div id="tv"><div class="live">● LIVE</div><div class="lt"><div class="a">情報棟から中継</div><div class="b">潜入中の生活者さん</div></div><div class="tick"><span>このあとも情報棟からお伝えします　……　きょうの天気は晴れ　……　この放送は想像で補ったイメージです</span></div></div>
+<div id="vf"><div class="c" style="left:16px;top:16px;border-right:none;border-bottom:none"></div><div class="c" style="right:16px;top:16px;border-left:none;border-bottom:none"></div><div class="c" style="left:16px;bottom:16px;border-right:none;border-top:none"></div><div class="c" style="right:16px;bottom:16px;border-left:none;border-top:none"></div><div class="x"></div><div class="t" id="vfT">CAM 1</div><div class="rec">● STBY</div></div>
+<div id="cue" class="hud"><div class="a" id="cueA">5</div><div class="b" id="cueB">本番まで</div><div class="bar"><i id="cueBar"></i></div></div>
+<div id="swbtns"><div data-n="1"><small>CAM</small>1</div><div data-n="2"><small>CAM</small>2</div><div data-n="3"><small>CAM</small>3</div></div>
+<div id="battle"><div class="slash"></div>
+  <div id="bEnBox"><div id="bEnName">集金人</div><div id="bEnBar"><div id="bEnHp"></div></div><div id="bEnWeak">弱点：？</div></div>
+  <div id="bEn"><img id="bEnImg" alt=""></div>
+  <div id="bMsg"></div>
+  <div id="bMe"><img id="bPor" alt=""><div class="st"><div class="nm">生活者　Lv <span id="bLv">1</span></div>
+    <div class="row">体力<div class="bar"><i id="bHp" style="background:#3cff8a"></i></div><span id="bHpT"></span></div>
+    <div class="row">気力<div class="bar"><i id="bSp" style="background:#4cc9f0"></i></div><span id="bSpT"></span></div></div></div>
+  <div id="bCmd"></div><div id="bFlash"></div><div id="bVs"><div class="t">VS 会長</div></div>
+</div>
+<div id="get" class="hud"><div class="a">取材メモ GET!</div><div class="b" id="getB">1 / 8</div></div>
+
+<div id="talk" class="hud">
+  <img class="por l" id="porL" alt="">
+  <img class="por r" id="porR" alt="">
+  <div class="box"><div class="who" id="who"><span id="whoT">生活者</span></div><div id="txt"></div><div class="nx">▼</div></div>
+</div>
+
+<div id="menu" class="hud"><h3 id="menuT">エレベーター</h3><div id="menuL"></div><div class="hint">↑↓で選ぶ ／ E・Enter で決定 ／ Esc でやめる</div></div>
+<div id="wipe" class="hud"><div class="big" id="wipeT">4F</div></div>
+<div id="mapbig"><div class="cap" id="mapCap">4F</div><canvas id="mapc"></canvas></div>
+
+<div id="pad"><div class="k" id="padk"></div></div>
+<div id="btns"><div id="bAct">調べる</div><div id="bDash" class="dash">ダッシュ</div><div id="bMap" class="dash" style="width:58px;height:58px;font-size:13px;align-self:flex-end">地図</div></div>
+
+<div id="pause">
+  <div class="pan">
+    <h2>ひと休み</h2>
+    <table>
+      <tr><td>W A S D ／ 矢印</td><td>歩く（Shift で走る）</td></tr>
+      <tr><td>マウスでドラッグ ／ Q・R</td><td>カメラを回す（ホイールで寄る・引く）</td></tr>
+      <tr><td>E ／ Space ／ Enter</td><td>調べる・話す・エレベーター</td></tr>
+      <tr><td>M</td><td>地図を大きく</td></tr>
+      <tr><td>F</td><td>霧のモード</td></tr>
+      <tr><td>C</td><td>生活者を 3D モデル ⇔ 2D の絵 に切り替え</td></tr>
+      <tr><td>1 ／ 2 ／ 3</td><td>副調整室のスイッチング（カメラを切り替える）</td></tr>
+      <tr><td>B</td><td>BGM のオン・オフ</td></tr>
+      <tr><td>Esc</td><td>この画面</td></tr>
+    </table>
+    <label><input type="checkbox" id="opt2d"> 生活者を 2D の絵で出す（ふだんは 3D モデル）</label>
+    <label><input type="checkbox" id="optFog"> 霧のモード（黄色い霧の中を歩く）</label>
+    <label><input type="checkbox" id="optRaw"> 部屋番号つきの名前を出す</label>
+    <label><input type="checkbox" id="optBgm" checked> BGM を鳴らす</label>
+    <button id="btnResume">つづける</button>
+    <div class="small">歩き回る集金人や職員に触れると言い合いの勝負になります（↑↓で選んで E）。弱点を突くともう一度動けます。屋上では会長が待っています。<br>建物の中は想像で補ったイメージです。部屋の並び・階の数・高さは実際と違うことがあります。<br>会話はすべて創作です。<br><span class="cred">地図・街並み：国土交通省 PLATEAU（CC BY 4.0）／© OpenStreetMap contributors（ODbL）<br>一部の絵は画像生成 AI（MiniMax）で作成</span></div>
+  </div>
+</div>
+
+<div id="result"><div class="pan"><h2>取材完了！</h2><p id="rs1"></p><p id="rs2"></p><p id="rs3"></p><p id="rs4"></p><button id="btnCont">このまま探検をつづける</button></div></div>
+
+<div id="title">
+  <div class="stripe" style="top:12%"></div><div class="stripe" style="bottom:16%"></div>
+  <div class="logo">潜入！<em>情報棟</em></div>
+  <div class="sub">生活者の探検ファイル</div>
+  <div class="press" id="press">PRESS ENTER</div>
+  <div class="note">建物の中は想像で補ったイメージです。会話はすべて創作です。<br><span class="cred">地図・街並み：国土交通省 PLATEAU（CC BY 4.0）／© OpenStreetMap contributors（ODbL）<br>一部の絵は画像生成 AI（MiniMax）で作成</span><br>WASD で歩く ／ マウスでカメラ ／ E で調べる ／ C で 3D ⇔ 2D ／ Esc で操作説明</div>
+</div>
+<div id="loading">読み込み中…</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+// ============ データ ============
+const D = await (await fetch('data/joho_game.json')).json();
+const G = D.grid, GW = G.w, GH = G.h, RES = G.res;
+const FL = {};            // name -> floor info
+D.floors.forEach((f, i) => { f.idx = i; FL[f.name] = f; });
+const FLOOR_NAMES = D.floors.map(f => f.name);
+for (const f of D.floors) {
+  // 歩ける地図
+  const w = new Uint8Array(GW * GH); let pos = 0, v = 0;
+  for (const r of f.walk) { if (v) w.fill(1, pos, pos + r); pos += r; v ^= 1; }
+  f.walkMask = w;
+  const rm = new Int32Array(GW * GH); pos = 0;
+  for (let k = 0; k < f.room.length; k += 2) { const val = f.room[k], len = f.room[k + 1]; if (val) rm.fill(val, pos, pos + len); pos += len; }
+  f.roomMask = rm;
+}
+const cellIdx = (x, y) => {
+  const j = Math.floor((x - G.x0) / RES), i = Math.floor((y - G.y0) / RES);
+  if (i < 0 || j < 0 || i >= GH || j >= GW) return -1;
+  return i * GW + j;
+};
+const walkable = (f, x, y) => { const k = cellIdx(x, y); return k >= 0 && FL[f].walkMask[k] === 1; };
+const roomAt = (f, x, y) => { const k = cellIdx(x, y); return k >= 0 ? FL[f].roomMask[k] - 1 : -1; };
+
+// ============ 描画の土台 ============
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+const scene = new THREE.Scene();
+const SKY = new THREE.Color('#9ec9ef'), SKY_UNDER = new THREE.Color('#0d1428'), SKY_FOG = new THREE.Color('#e8c547');
+scene.background = SKY.clone();
+scene.fog = new THREE.Fog(SKY.clone(), 120, 1400);
+const camera = new THREE.PerspectiveCamera(52, innerWidth / innerHeight, 0.1, 6000);
+addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
+
+const hemi = new THREE.HemisphereLight('#fff6e0', '#3a4a6b', 1.25); scene.add(hemi);
+const sun = new THREE.DirectionalLight('#fff1d0', 1.6); sun.position.set(-200, 400, 260); scene.add(sun);
+
+// トゥーンの段
+const grad = (() => { const d = new Uint8Array([90, 170, 255]); const t = new THREE.DataTexture(d, 3, 1, THREE.RedFormat); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t; })();
+const toon = (color, extra = {}) => new THREE.MeshToonMaterial({ color, gradientMap: grad, ...extra });
+const LINE = new THREE.LineBasicMaterial({ color: '#141a2a', transparent: true, opacity: 0.85 });
+
+// 座標：図面 (x, y, z) → three (x, z, -y)
+const V = (x, y, z) => new THREE.Vector3(x, z, -y);
+
+// ============ テクスチャ ============
+function canvasTex(w, h, draw, repeat) {
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+  draw(cv.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; }
+  return t;
+}
+const TEX_TILE = canvasTex(128, 128, (c, w, h) => {
+  c.fillStyle = '#e9e4d8'; c.fillRect(0, 0, w, h);
+  c.strokeStyle = 'rgba(80,70,50,.16)'; c.lineWidth = 3; c.strokeRect(0, 0, w, h);
+  c.fillStyle = 'rgba(255,255,255,.25)'; c.fillRect(6, 6, w / 2 - 10, h / 2 - 10);
+}, true);
+const TEX_GROUND = canvasTex(256, 256, (c, w, h) => {
+  c.fillStyle = '#8f949c'; c.fillRect(0, 0, w, h);
+  for (let k = 0; k < 900; k++) { c.fillStyle = `rgba(${k % 2 ? 255 : 0},${k % 2 ? 255 : 0},${k % 2 ? 255 : 0},.05)`; c.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
+  c.strokeStyle = 'rgba(255,255,255,.18)'; c.lineWidth = 2; c.strokeRect(0, 0, w, h);
+}, true);
+const TEX_SCREENS = canvasTex(512, 192, (c, w, h) => {
+  c.fillStyle = '#0a0d14'; c.fillRect(0, 0, w, h);
+  const cols = ['#2f80ed', '#e63946', '#2a9d8f', '#ffd400', '#9b5de5', '#f4a261', '#4cc9f0'];
+  for (let r = 0; r < 3; r++) for (let k = 0; k < 8; k++) {
+    const x = 6 + k * 63, y = 6 + r * 62;
+    const g = c.createLinearGradient(x, y, x + 56, y + 54);
+    g.addColorStop(0, cols[(r * 8 + k) % cols.length]); g.addColorStop(1, '#0b1020');
+    c.fillStyle = g; c.fillRect(x, y, 56, 54);
+    c.fillStyle = 'rgba(255,255,255,.35)'; c.fillRect(x + 6, y + 40, 30, 4);
+  }
+}, true);
+const TEX_RACK = canvasTex(64, 128, (c, w, h) => {
+  c.fillStyle = '#1e2330'; c.fillRect(0, 0, w, h);
+  for (let y = 6; y < h; y += 9) { c.fillStyle = '#2b3245'; c.fillRect(4, y, w - 8, 6);
+    for (let x = 8; x < w - 8; x += 7) if (Math.random() < .35) { c.fillStyle = Math.random() < .7 ? '#3cff8a' : '#4cc9f0'; c.fillRect(x, y + 2, 2, 2); } }
+}, true);
+const TEX_RIB = canvasTex(64, 64, (c, w, h) => {
+  c.fillStyle = '#d8d4ca'; c.fillRect(0, 0, w, h);
+  c.fillStyle = 'rgba(0,0,0,.13)'; for (let y = 0; y < h; y += 16) c.fillRect(0, y, w, 4);
+}, true);
+const TEX_GLASS = canvasTex(64, 64, (c, w, h) => {
+  const g = c.createLinearGradient(0, 0, w, h); g.addColorStop(0, '#9fd0ef'); g.addColorStop(1, '#3d6f9a');
+  c.fillStyle = g; c.fillRect(0, 0, w, h); c.fillStyle = 'rgba(20,30,50,.45)'; c.fillRect(0, 0, 3, h); c.fillRect(0, 0, w, 3);
+}, true);
+
+function textSprite(text, bg = '#ffd400', fg = '#14213d', scale = 1) {
+  const cv = document.createElement('canvas'); const c = cv.getContext('2d');
+  c.font = '900 64px "M PLUS 1p",sans-serif';
+  const tw = Math.ceil(c.measureText(text).width) + 50; cv.width = tw; cv.height = 96;
+  c.font = '900 64px "M PLUS 1p",sans-serif';
+  c.fillStyle = '#0b1020'; c.fillRect(6, 10, tw - 6, 86);
+  c.fillStyle = bg; c.fillRect(0, 4, tw - 6, 82);
+  c.fillStyle = fg; c.textBaseline = 'middle'; c.fillText(text, 22, 48);
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: true, transparent: true }));
+  s.scale.set(tw / 96 * 0.9 * scale, 0.9 * scale, 1);
+  return s;
+}
+
+// ============ 形を作る道具 ============
+function boxGeo(ax, ay, bx, by, t, z0, z1) {
+  const dx = bx - ax, dy = by - ay, L = Math.hypot(dx, dy);
+  if (L < 0.02 || z1 - z0 < 0.02) return null;
+  const g = new THREE.BoxGeometry(L, z1 - z0, Math.max(t, 0.06));
+  g.rotateY(Math.atan2(dy, dx));
+  g.translate((ax + bx) / 2, (z0 + z1) / 2, -(ay + by) / 2);
+  return g;
+}
+function rectGeo(cx, cy, w, d, rot, z0, h) {
+  const g = new THREE.BoxGeometry(w, h, d); g.rotateY(rot); g.translate(cx, z0 + h / 2, -cy); return g;
+}
+function triGeo(list, z, uvScale = 0.5) {
+  const pos = [], uv = [];
+  for (const s of list) for (const [a, b, c] of s.i) for (const k of [a, c, b]) {
+    const [x, y] = s.v[k]; pos.push(x, z, -y); uv.push(x * uvScale, y * uvScale);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.computeVertexNormals();
+  return g;
+}
+function meshOf(geos, mat, edges = true) {
+  const gs = geos.filter(Boolean); if (!gs.length) return null;
+  const g = mergeGeometries(gs, false); const grp = new THREE.Group();
+  grp.add(new THREE.Mesh(g, mat));
+  if (edges) grp.add(new THREE.LineSegments(new THREE.EdgesGeometry(g, 30), LINE));
+  return grp;
+}
+
+// ============ 外まわり（地面・街並み・建物の外殻） ============
+const world = new THREE.Group(); scene.add(world);
+const outside = new THREE.Group(); world.add(outside);   // 地面と街並み
+{
+  const sh = new THREE.Shape([new THREE.Vector2(-3000, -3000), new THREE.Vector2(3000, -3000), new THREE.Vector2(3000, 3000), new THREE.Vector2(-3000, 3000)]);
+  for (const h of D.ground_holes) sh.holes.push(new THREE.Path(h.map(([x, y]) => new THREE.Vector2(x, y))));
+  const g = new THREE.ShapeGeometry(sh); g.rotateX(-Math.PI / 2);
+  const uv = g.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) / 8, uv.getY(k) / 8);
+  const m = new THREE.Mesh(g, toon('#ffffff', { map: TEX_GROUND })); m.position.y = D.ground_z - 0.03; outside.add(m);
+  // 公園の森
+  const pg = [];
+  for (const p of D.parks) {
+    const s = new THREE.Shape(p.map(([x, y]) => new THREE.Vector2(x, y)));
+    const gg = new THREE.ExtrudeGeometry(s, { depth: 9, bevelEnabled: false }); gg.rotateX(-Math.PI / 2); gg.translate(0, D.ground_z, 0); pg.push(gg);
+  }
+  if (pg.length) outside.add(new THREE.Mesh(mergeGeometries(pg), toon('#3f8f4f')));
+  // まわりの建物
+  const cg = [];
+  for (const b of D.context) {
+    const s = new THREE.Shape(b.p.map(([x, y]) => new THREE.Vector2(x, y)));
+    const gg = new THREE.ExtrudeGeometry(s, { depth: b.h, bevelEnabled: false }); gg.rotateX(-Math.PI / 2); gg.translate(0, D.ground_z, 0); cg.push(gg);
+  }
+  const cgm = mergeGeometries(cg);
+  outside.add(new THREE.Mesh(cgm, toon('#cdd3df')));
+  outside.add(new THREE.LineSegments(new THREE.EdgesGeometry(cgm, 35), new THREE.LineBasicMaterial({ color: '#56607a', transparent: true, opacity: .5 })));
+}
+// 外殻（階ごと）
+const FACADE_MAT = {
+  ribbed: toon('#ffffff', { map: TEX_RIB }), darkbox: toon('#3b3f48'), glassband: toon('#ffffff', { map: TEX_GLASS }),
+  terrace_glass: toon('#ffffff', { map: TEX_GLASS, transparent: true, opacity: 0.55 }), louver_dark: toon('#1d2027'),
+};
+const shell = {};   // floor -> group
+for (const f of D.floors) {
+  const grp = new THREE.Group(); grp.userData.f = f.name;
+  const by = {};
+  for (const [ax, ay, bx, by_, z0, z1, st] of f.facade) {
+    if (st === 'buried') continue;
+    (by[st] ||= []).push(boxGeo(ax, ay, bx, by_, 0.3, z0, z1));
+  }
+  for (const st in by) { const m = meshOf(by[st], FACADE_MAT[st] || FACADE_MAT.ribbed, st !== 'terrace_glass'); if (m) grp.add(m); }
+  shell[f.name] = grp; world.add(grp);
+}
+const roofGrp = new THREE.Group(); world.add(roofGrp);
+for (const r of D.roofs) {
+  if (r.z < D.ground_z - 0.5) continue;
+  const s = new THREE.Shape(r.p.map(([x, y]) => new THREE.Vector2(x, y)));
+  const g = new THREE.ShapeGeometry(s); g.rotateX(-Math.PI / 2); g.translate(0, r.z + 0.02, 0);
+  const m = new THREE.Mesh(g, toon('#7d8696', { side: THREE.DoubleSide })); m.userData.z = r.z; roofGrp.add(m);
+}
+
+// ============ 階の中（はじめて行ったときに作る） ============
+const WALL_MAT = [toon('#f3efe4'), toon('#a9adb5'), toon('#3d4250'), toon('#f3efe4')];
+const GLASS_MAT = new THREE.MeshToonMaterial({ color: '#8fd3ff', gradientMap: grad, transparent: true, opacity: 0.35, depthWrite: false });
+const KIND_COLOR = { studio: '#2b2f3a', subcontrol: '#253a66', booth: '#6b4f7a', news: '#3f6fa8', edit: '#4f6d5b', control: '#7a5b2e', open: '#c9b98f', corridor: '#ddd4bf', toilet: '#9cc4cf', machine: '#8a8f99', other: '#cfc6b0', audio_sub: '#3a5a7a' };
+let wallCut = 3.0;
+const inner = {};
+const entOut = new THREE.Group(); world.add(entOut);
+function buildFloor(fn) {
+  const f = FL[fn]; const grp = new THREE.Group(); const z = f.z;
+  // 床
+  grp.add(new THREE.Mesh(triGeo(f.slabs, z), toon('#ffffff', { map: TEX_TILE, side: THREE.DoubleSide })));
+  if (f.terr.length) grp.add(new THREE.Mesh(triGeo(f.terr, z + 0.02), toon('#b98b5e', { side: THREE.DoubleSide })));
+  // 部屋の色（部屋の地図をそのまま絵にする）
+  {
+    const cv = document.createElement('canvas'); cv.width = GW; cv.height = GH; const c = cv.getContext('2d');
+    const img = c.createImageData(GW, GH); const rm = f.roomMask;
+    const cache = {};
+    for (let i = 0; i < GH; i++) for (let j = 0; j < GW; j++) {
+      const v = rm[i * GW + j]; if (!v) continue;
+      const k = D.rooms[v - 1].k; const col = cache[k] ||= new THREE.Color(KIND_COLOR[k] || '#cfc6b0');
+      const o = ((GH - 1 - i) * GW + j) * 4;
+      img.data[o] = col.r * 255; img.data[o + 1] = col.g * 255; img.data[o + 2] = col.b * 255; img.data[o + 3] = 120;
+    }
+    c.putImageData(img, 0, 0);
+    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
+    const pw = GW * RES, ph = GH * RES;
+    const pl = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, fog: true }));
+    pl.rotation.x = -Math.PI / 2; pl.position.set(G.x0 + pw / 2, z + 0.03, -(G.y0 + ph / 2)); pl.renderOrder = 1;
+    grp.add(pl);
+  }
+  // 壁（見やすいように高さを切る）
+  const parts = [[], [], [], []], glass = [];
+  const top = (z1) => Math.min(z1, z + wallCut);
+  for (const [ax, ay, bx, by, t, z0, z1, dh, g0, g1, tc] of f.walls) {
+    const zt = top(z1);
+    if (dh) { parts[tc].push(boxGeo(ax, ay, bx, by, t, z0 + dh, zt)); continue; }
+    if (g1 > g0) {
+      parts[tc].push(boxGeo(ax, ay, bx, by, t, z0, Math.min(g0, zt)));
+      if (g0 < zt) glass.push(boxGeo(ax, ay, bx, by, t * 0.5, g0, Math.min(g1, zt)));
+      if (g1 < zt) parts[tc].push(boxGeo(ax, ay, bx, by, t, g1, zt));
+      continue;
+    }
+    parts[tc].push(boxGeo(ax, ay, bx, by, t, z0, zt));
+  }
+  parts.forEach((p, k) => { const m = meshOf(p, WALL_MAT[k]); if (m) grp.add(m); });
+  const gm = meshOf(glass, GLASS_MAT, false); if (gm) grp.add(gm);
+  const cols = f.cols.map(([x, y, s, z0, z1]) => rectGeo(x, y, s, s, 0, z0, top(z1) - z0));
+  const cm = meshOf(cols, toon('#c4c1b8')); if (cm) grp.add(cm);
+  const rails = f.rails.map(([ax, ay, bx, by]) => boxGeo(ax, ay, bx, by, 0.06, z + 0.9, z + 1.1));
+  const rm2 = meshOf(rails, toon('#d0d4da'), false); if (rm2) grp.add(rm2);
+  // コア（EV・階段は色を変える）
+  const coreG = { core_ev: [], core_stair: [], core_ps: [] };
+  for (const c of f.cores) {
+    const s = new THREE.Shape(c.p.map(([x, y]) => new THREE.Vector2(x, y)));
+    const g = new THREE.ExtrudeGeometry(s, { depth: Math.min(c.z1 - c.z0, wallCut + 0.05), bevelEnabled: false }); g.rotateX(-Math.PI / 2); g.translate(0, c.z0, 0);
+    (coreG[c.k] || coreG.core_ps).push(g);
+  }
+  const ce = meshOf(coreG.core_ev, toon('#e9c46a')); if (ce) grp.add(ce);
+  const cs = meshOf(coreG.core_stair, toon('#8ecae6')); if (cs) grp.add(cs);
+  const cp = meshOf(coreG.core_ps, toon('#9aa0aa')); if (cp) grp.add(cp);
+  // 家具
+  buildProps(fn, grp);
+  // EV・階段の目印
+  for (const a of f.arrivals) {
+    const s = textSprite(a.kind === 'core_ev' ? '▲▼ EV' : '階段', a.kind === 'core_ev' ? '#ffd400' : '#8ecae6');
+    s.position.copy(V(a.cx, a.cy, z + Math.min(wallCut, 3) + 0.9)); grp.add(s);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.75, 32), new THREE.MeshBasicMaterial({ color: a.kind === 'core_ev' ? '#ffd400' : '#8ecae6', transparent: true, opacity: .8, side: THREE.DoubleSide }));
+    ring.rotation.x = -Math.PI / 2; ring.position.copy(V(a.x, a.y, z + 0.05)); grp.add(ring);
+  }
+  // 入口（3F）
+  if (fn === '3F') for (const e of D.entrances) for (const p of [e.out, e.inn]) {
+    const parent = p === e.out ? entOut : grp;
+    const arch = new THREE.Group();
+    const m = new THREE.MeshBasicMaterial({ color: '#ffd400' });
+    arch.add(new THREE.Mesh(new THREE.BoxGeometry(0.15, 2.6, 0.15), m).translateX(-0.8).translateY(1.3));
+    arch.add(new THREE.Mesh(new THREE.BoxGeometry(0.15, 2.6, 0.15), m).translateX(0.8).translateY(1.3));
+    arch.add(new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.15, 0.15), m).translateY(2.6));
+    const dx = e.inn[0] - e.out[0], dy = e.inn[1] - e.out[1];
+    arch.rotation.y = Math.atan2(dy, dx) + Math.PI / 2;
+    arch.position.copy(V(p[0], p[1], z)); parent.add(arch);
+    const s = textSprite(p === e.out ? '入口' : '出口'); s.position.copy(V(p[0], p[1], z + 3.4)); parent.add(s);
+  }
+  inner[fn] = grp; world.add(grp);
+  drawMapFloor(fn);
+  return grp;
+}
+
+const PROP_MAT = {
+  stage: toon('#1f2a44'), anchor: toon('#f4f1ea'), cyc: toon('#e8eef6', { side: THREE.DoubleSide }), cam: toon('#2c2f36'),
+  console: toon('#2e3442'), monwall: toon('#ffffff', { map: TEX_SCREENS, emissive: '#ffffff', emissiveMap: TEX_SCREENS, emissiveIntensity: 0.7 }),
+  chair: toon('#e63946'), rack: toon('#ffffff', { map: TEX_RACK, emissive: '#ffffff', emissiveMap: TEX_RACK, emissiveIntensity: 0.25 }),
+  island: toon('#f4f1ea'), equip: toon('#6c757d'), grid: toon('#454b57'),
+};
+const kageTex = new THREE.TextureLoader().load('assets/kage.png'); kageTex.colorSpace = THREE.SRGBColorSpace;
+const npcSprites = [];
+function buildProps(fn, grp) {
+  const by = {};
+  const add = (k, g) => (by[k] ||= []).push(g);
+  for (const p of D.props) {
+    if (p.f !== fn) continue;
+    const { x, y, z, w, d, h, rot } = p;
+    switch (p.t) {
+      case 'stage': add('stage', rectGeo(x, y, w, d, rot, z, h)); break;
+      case 'anchor': add('anchor', rectGeo(x, y, w, d, rot, z, h)); break;
+      case 'cyc': add('cyc', rectGeo(x, y, w, d, rot, z, h)); break;
+      case 'cam': {
+        add('cam', rectGeo(x, y, 0.8, 0.8, rot, z, 0.25));
+        add('cam', rectGeo(x, y, 0.18, 0.18, rot, z + 0.25, 1.0));
+        const fx = Math.cos(rot) * 0.25, fy = Math.sin(rot) * 0.25;
+        add('cam', rectGeo(x + fx, y + fy, 0.9, 0.45, rot, z + 1.2, 0.45));
+        break;
+      }
+      case 'grid': {
+        if (wallCut < 10) break;   // 壁を切っているときは照明の格子が視界をふさぐので出さない
+        for (let k = -3; k <= 3; k++) {
+          const c = Math.cos(rot), s = Math.sin(rot);
+          add('grid', rectGeo(x - s * k * 2, y + c * k * 2, w, 0.12, rot, z, 0.12));
+          add('grid', rectGeo(x + c * k * 2, y + s * k * 2, 0.12, d, rot, z, 0.12));
+        }
+        break;
+      }
+      case 'console': add('console', rectGeo(x, y, w, d, rot, z, h)); break;
+      case 'monwall': add('monwall', rectGeo(x, y, w, d, rot, z, h)); break;
+      case 'chair': add('chair', rectGeo(x, y, w, d, rot, z, 0.45)); add('chair', rectGeo(x - Math.cos(rot) * 0.25, y - Math.sin(rot) * 0.25, 0.08, d, rot, z + 0.45, 0.5)); break;
+      case 'rack': add('rack', rectGeo(x, y, w, d, rot, z, h)); break;
+      case 'island': {
+        add('island', rectGeo(x, y, w, d, rot, z, h));
+        for (const k of [-1, 0, 1]) add('console', rectGeo(x + Math.cos(rot) * k * 1.0, y + Math.sin(rot) * k * 1.0, 0.55, 0.06, rot, z + h, 0.38));
+        break;
+      }
+      case 'equip': add('equip', rectGeo(x, y, w, d, rot, z, h)); break;
+      case 'staff': {
+        const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: kageTex, transparent: true, alphaTest: 0.3 }));
+        sp.scale.set(0.95, 1.7, 1); sp.position.copy(V(x, y, z + 0.85)); sp.userData = { f: fn, x, y };
+        grp.add(sp); npcSprites.push(sp); break;
+      }
+    }
+  }
+  for (const k in by) { const m = meshOf(by[k], PROP_MAT[k] || PROP_MAT.equip, k !== 'grid'); if (m) grp.add(m); }
+}
+
+// ============ 取材メモ・ゴール ============
+const memoTex = canvasTex(128, 160, (c, w, h) => {
+  c.fillStyle = '#0b1020'; c.fillRect(0, 0, w, h);
+  c.fillStyle = '#ffd400'; c.fillRect(6, 6, w - 12, h - 12);
+  c.fillStyle = '#14213d'; c.font = '900 44px "M PLUS 1p",sans-serif'; c.textAlign = 'center';
+  c.fillText('取材', w / 2, 66); c.fillText('メモ', w / 2, 118);
+  c.fillStyle = '#e63946'; c.fillRect(14, 132, w - 28, 8);
+});
+const memoObjs = D.memos.map((m, i) => {
+  const g = new THREE.Group();
+  const card = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 1.0), new THREE.MeshBasicMaterial({ map: memoTex, side: THREE.DoubleSide }));
+  card.position.y = 1.3; g.add(card);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.9, 40), new THREE.MeshBasicMaterial({ color: '#ffd400', transparent: true, opacity: .7, side: THREE.DoubleSide }));
+  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.06; g.add(ring);
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 6, 16, 1, true), new THREE.MeshBasicMaterial({ color: '#ffd400', transparent: true, opacity: .12, side: THREE.DoubleSide, depthWrite: false }));
+  beam.position.y = 3; g.add(beam);
+  g.position.copy(V(m.x, m.y, FL[m.f].z)); g.userData = { ...m, i, card, got: false };
+  world.add(g); return g;
+});
+let goalObj = null;
+if (D.goal) {
+  goalObj = new THREE.Group();
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 40, 24, 1, true), new THREE.MeshBasicMaterial({ color: '#e63946', transparent: true, opacity: .25, side: THREE.DoubleSide, depthWrite: false }));
+  beam.position.y = 20; goalObj.add(beam);
+  const s = textSprite('屋上', '#e63946', '#ffffff', 1.4); s.position.y = 4; goalObj.add(s);
+  goalObj.position.copy(V(D.goal.x, D.goal.y, FL[D.goal.f].z)); goalObj.visible = false; world.add(goalObj);
+}
+
+// ============ 生活者 ============
+const pTex = new THREE.TextureLoader().load('assets/player.png'); pTex.colorSpace = THREE.SRGBColorSpace;
+const PH = 1.62, PW = PH * 360 / 1184;
+const player = new THREE.Group(); world.add(player);
+const pBody = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: pTex, transparent: true, alphaTest: 0.35, side: THREE.DoubleSide, fog: true }));
+pBody.geometry.translate(0, 0.5, 0); player.add(pBody);
+const blob = new THREE.Mesh(new THREE.CircleGeometry(0.36, 24), new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: .32, depthWrite: false }));
+blob.rotation.x = -Math.PI / 2; blob.position.y = 0.04; player.add(blob);
+pTex.onUpdate = null;
+new THREE.TextureLoader().load('assets/player.png', t => { const r = t.image.width / t.image.height; pBody.scale.set(PH * r, PH, 1); });
+pBody.scale.set(PW, PH, 1);
+
+// ---- 3D の生活者（ローポリ・トゥーン・輪郭つき）----
+const model = new THREE.Group(); player.add(model);
+const OUTL = new THREE.MeshBasicMaterial({ color: '#1a1410', side: THREE.BackSide });
+function part(geo, color, parent, x, y, z, outline = 1.06) {
+  const m = new THREE.Mesh(geo, toon(color)); m.position.set(x, y, z); parent.add(m);
+  if (outline) { const o = new THREE.Mesh(geo, OUTL); o.scale.setScalar(outline); m.add(o); }
+  return m;
+}
+const C_PINK = '#ef8fb1', C_BLUE = '#3a5fb8', C_SKIN = '#f6cfa8', C_HAIR = '#7a4a2a', C_POCKET = '#f7c6d6';
+const hipL = new THREE.Group(), hipR = new THREE.Group(); hipL.position.set(0.09, 0.74, 0); hipR.position.set(-0.09, 0.74, 0); model.add(hipL, hipR);
+for (const h of [hipL, hipR]) {
+  part(new THREE.CylinderGeometry(0.075, 0.065, 0.66, 8), C_PINK, h, 0, -0.35, 0);
+  part(new THREE.BoxGeometry(0.13, 0.07, 0.24), C_PINK, h, 0, -0.69, 0.04, 1.08);
+}
+const torso = part(new THREE.CylinderGeometry(0.15, 0.19, 0.5, 10), C_PINK, model, 0, 0.98, 0);
+const apron = part(new THREE.BoxGeometry(0.34, 0.66, 0.05), C_BLUE, model, 0, 0.86, 0.15, 1.05);
+apron.rotation.x = -0.06;
+part(new THREE.BoxGeometry(0.16, 0.12, 0.02), C_POCKET, apron, 0, -0.12, 0.035, 0);
+const bib1 = part(new THREE.BoxGeometry(0.04, 0.26, 0.03), C_BLUE, model, 0.11, 1.2, 0.09, 0); bib1.rotation.z = 0.15;
+const bib2 = part(new THREE.BoxGeometry(0.04, 0.26, 0.03), C_BLUE, model, -0.11, 1.2, 0.09, 0); bib2.rotation.z = -0.15;
+const shL = new THREE.Group(), shR = new THREE.Group(); shL.position.set(0.21, 1.18, 0); shR.position.set(-0.21, 1.18, 0); model.add(shL, shR);
+for (const [s, sg] of [[shL, 1], [shR, -1]]) {
+  const arm = part(new THREE.CylinderGeometry(0.055, 0.05, 0.46, 8), C_PINK, s, 0, -0.23, 0); arm.rotation.z = 0.12 * sg;
+  part(new THREE.SphereGeometry(0.055, 8, 6), C_SKIN, s, 0.03 * sg, -0.48, 0);
+}
+part(new THREE.CylinderGeometry(0.05, 0.06, 0.08, 8), C_SKIN, model, 0, 1.25, 0, 0);
+const head = new THREE.Group(); head.position.set(0, 1.42, 0); model.add(head);
+const skull = part(new THREE.SphereGeometry(0.19, 14, 10), C_SKIN, head, 0, 0, 0, 1.05); skull.scale.set(1, 1.05, 0.95);
+const hair = part(new THREE.SphereGeometry(0.205, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), C_HAIR, head, 0, 0.02, -0.025, 1.04); hair.rotation.x = -0.35;
+part(new THREE.SphereGeometry(0.085, 10, 8), C_HAIR, head, 0, 0.21, -0.07, 1.08);
+for (const sx of [0.07, -0.07]) {
+  const eye = new THREE.Mesh(new THREE.SphereGeometry(0.025, 8, 6), new THREE.MeshBasicMaterial({ color: '#1a1410' })); eye.scale.set(1, 1.3, 0.5); eye.position.set(sx, 0.0, 0.175); head.add(eye);
+  const ch = new THREE.Mesh(new THREE.CircleGeometry(0.03, 10), new THREE.MeshBasicMaterial({ color: '#f29a9a', transparent: true, opacity: .7 })); ch.position.set(sx * 1.45, -0.06, 0.168); head.add(ch);
+  part(new THREE.SphereGeometry(0.04, 8, 6), C_SKIN, head, sx * 2.6, -0.01, 0, 0);
+}
+const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.008, 4, 10, Math.PI), new THREE.MeshBasicMaterial({ color: '#7a2a2a' })); mouth.rotation.z = Math.PI; mouth.position.set(0, -0.08, 0.178); head.add(mouth);
+model.scale.setScalar(PH / 1.64);
+
+const S = {
+  f: D.start.f, x: D.start.x, y: D.start.y, outdoors: true, yaw: 0, camYaw: -Math.PI / 2, camPitch: 0.5, camDist: 9,
+  memos: 0, rooms: new Set(), roomNow: -2, busy: true, t0: 0, done: false, fog: false, raw: false, face: 1, walkT: 0, look: '3d',
+};
+
+// ============ 階の表示の切り替え ============
+function applyFloorVisibility() {
+  const cz = FL[S.f].z;
+  for (const fn in inner) inner[fn].visible = (fn === S.f && !S.outdoors);
+  for (const fn in shell) {
+    const fz = FL[fn].z;
+    shell[fn].visible = S.outdoors ? true : fz < cz;
+  }
+  for (const r of roofGrp.children) r.visible = S.outdoors || r.userData.z <= cz + 0.1;
+  const under = !S.outdoors && cz < D.ground_z - 1;
+  outside.visible = !under;
+  entOut.visible = S.outdoors;
+  memoObjs.forEach(m => m.visible = !m.userData.got && m.userData.f === S.f && !S.outdoors);
+  if (goalObj) goalObj.visible = S.memos >= D.memos.length && D.goal.f === S.f && !S.outdoors;
+  npcSprites.forEach(n => n.visible = n.userData.f === S.f);
+  setSky();
+}
+function setSky() {
+  const cz = FL[S.f].z; const under = !S.outdoors && cz < D.ground_z - 1;
+  const col = S.fog ? SKY_FOG : under ? SKY_UNDER : SKY;
+  scene.background.copy(col); scene.fog.color.copy(col);
+  if (S.fog) { scene.fog.near = 4; scene.fog.far = 55; }
+  else if (under) { scene.fog.near = 30; scene.fog.far = 160; }
+  else { scene.fog.near = 150; scene.fog.far = 1600; }
+  hemi.intensity = under ? 1.45 : 1.25;
+  document.getElementById('fogfx').style.opacity = S.fog ? 1 : 0;
+}
+function enterFloor(fn) {
+  if (!inner[fn]) buildFloor(fn);
+  if (typeof spawnFloor === 'function' && D.goal) { spawnFloor(fn); S.safeT = 2.5; }
+  S.f = fn; applyFloorVisibility();
+}
+function rebuildFloors() {
+  for (const fn in inner) { world.remove(inner[fn]); inner[fn].traverse(o => o.geometry && o.geometry.dispose()); delete inner[fn]; }
+  npcSprites.length = 0; entOut.clear();
+  enterFloor(S.f);
+}
+
+// ============ ミニマップ ============
+const mapCache = {};
+function drawMapFloor(fn) {
+  const f = FL[fn];
+  const cv = document.createElement('canvas'); cv.width = GW; cv.height = GH; const c = cv.getContext('2d');
+  const img = c.createImageData(GW, GH);
+  for (let i = 0; i < GH; i++) for (let j = 0; j < GW; j++) {
+    const k = i * GW + j; if (!f.walkMask[k]) continue;
+    const o = ((GH - 1 - i) * GW + j) * 4; const rv = f.roomMask[k];
+    const kind = rv ? D.rooms[rv - 1].k : '';
+    const out = fn === '3F' && !rv;
+    img.data[o] = out ? 60 : 70; img.data[o + 1] = out ? 74 : 104; img.data[o + 2] = out ? 98 : 170; img.data[o + 3] = out ? 120 : 255;
+    if (kind === 'studio') { img.data[o] = 40; img.data[o + 1] = 52; img.data[o + 2] = 90; }
+  }
+  c.putImageData(img, 0, 0);
+  c.strokeStyle = '#ffffff'; c.lineWidth = 1.4;
+  c.beginPath();
+  const P = (x, y) => [(x - G.x0) / RES, GH - (y - G.y0) / RES];
+  for (const w of f.walls) { if (w[7]) continue; const [a, b] = P(w[0], w[1]), [cc, d] = P(w[2], w[3]); c.moveTo(a, b); c.lineTo(cc, d); }
+  c.stroke();
+  mapCache[fn] = cv;
+}
+const mmc = document.getElementById('mmc'), mctx = mmc.getContext('2d');
+function drawMini() {
+  const cv = mapCache[S.f]; const W = mmc.width, H = mmc.height;
+  mctx.clearRect(0, 0, W, H);
+  if (S.sp) return drawMiniSp(W, H);
+  const scale = 3.2; // px per cell (0.25m) → 視野 約 31m
+  mctx.save(); mctx.translate(W / 2, H / 2);
+  mctx.rotate(S.camYaw + Math.PI / 2);
+  const px = (S.x - G.x0) / RES, py = GH - (S.y - G.y0) / RES;
+  if (cv && !S.outdoors) { mctx.imageSmoothingEnabled = false; mctx.drawImage(cv, -px * scale / 2.4, -py * scale / 2.4, GW * scale / 2.4, GH * scale / 2.4); }
+  else if (cv || mapCache['3F']) { mctx.drawImage(mapCache['3F'] || cv, -px * scale / 2.4, -py * scale / 2.4, GW * scale / 2.4, GH * scale / 2.4); }
+  const dot = (x, y, col, r) => { const qx = ((x - G.x0) / RES - px) * scale / 2.4, qy = ((GH - (y - G.y0) / RES) - py) * scale / 2.4; mctx.fillStyle = col; mctx.beginPath(); mctx.arc(qx, qy, r, 0, 7); mctx.fill(); mctx.strokeStyle = '#0b1020'; mctx.lineWidth = 2; mctx.stroke(); };
+  if (!S.outdoors) {
+    for (const a of FL[S.f].arrivals) dot(a.x, a.y, a.kind === 'core_ev' ? '#ffd400' : '#8ecae6', 7);
+    for (const m of memoObjs) if (!m.userData.got && m.userData.f === S.f) dot(m.userData.x, m.userData.y, '#e63946', 9);
+    if (goalObj && goalObj.visible) dot(D.goal.x, D.goal.y, '#ff4d6d', 11);
+  }
+  for (const e of ENEMIES) if (e.g.visible) dot(e.x, e.y, e.chase ? '#ff2a6d' : '#b5179e', 6); else for (const e of D.entrances) dot(e.out[0], e.out[1], '#ffd400', 9);
+  mctx.restore();
+  // 自分（矢印）
+  mctx.save(); mctx.translate(W / 2, H / 2); mctx.rotate(-(S.yaw - S.camYaw - Math.PI));
+  mctx.fillStyle = '#e63946'; mctx.strokeStyle = '#fff'; mctx.lineWidth = 3;
+  mctx.beginPath(); mctx.moveTo(0, -18); mctx.lineTo(12, 12); mctx.lineTo(0, 5); mctx.lineTo(-12, 12); mctx.closePath(); mctx.fill(); mctx.stroke();
+  mctx.restore();
+}
+function drawMiniSp(W, H) {
+  const sp = SP[S.sp], k = 9;
+  const P = (x, y) => [(x - S.x) * k, -(y - S.y) * k];
+  mctx.save(); mctx.translate(W / 2, H / 2); mctx.rotate(S.camYaw + Math.PI / 2);
+  let [a, b] = P(0, sp.D); mctx.fillStyle = 'rgba(70,104,170,.9)'; mctx.fillRect(a, b, sp.W * k, sp.D * k);
+  mctx.strokeStyle = '#fff'; mctx.lineWidth = 3; mctx.strokeRect(a, b, sp.W * k, sp.D * k);
+  mctx.fillStyle = 'rgba(11,16,32,.75)';
+  for (const q of sp.boxes) { [a, b] = P(q[0], q[3]); mctx.fillRect(a, b, (q[2] - q[0]) * k, (q[3] - q[1]) * k); }
+  for (const h of sp.hot) { [a, b] = P(h.x, h.y); mctx.fillStyle = h.fn === exitSp ? '#ffd400' : '#e63946'; mctx.beginPath(); mctx.arc(a, b, 7, 0, 7); mctx.fill(); mctx.strokeStyle = '#0b1020'; mctx.lineWidth = 2; mctx.stroke(); }
+  mctx.restore();
+  mctx.save(); mctx.translate(W / 2, H / 2); mctx.rotate(-(S.yaw - S.camYaw - Math.PI));
+  mctx.fillStyle = '#e63946'; mctx.strokeStyle = '#fff'; mctx.lineWidth = 3;
+  mctx.beginPath(); mctx.moveTo(0, -18); mctx.lineTo(12, 12); mctx.lineTo(0, 5); mctx.lineTo(-12, 12); mctx.closePath(); mctx.fill(); mctx.stroke();
+  mctx.restore();
+}
+const mapc = document.getElementById('mapc'), mapctx = mapc.getContext('2d');
+function drawBigMap() {
+  const box = document.getElementById('mapbig'); mapc.width = box.clientWidth; mapc.height = box.clientHeight;
+  const fn = S.outdoors ? '3F' : S.f; const cv = mapCache[fn]; if (!cv) return;
+  document.getElementById('mapCap').textContent = S.outdoors ? '外（3F の高さ）' : fn;
+  const f = FL[fn];
+  // 建物のあたりに寄せる
+  const [bx0, by0, bx1, by1] = D.bbox; const m = 8;
+  const sx0 = (bx0 - m - G.x0) / RES, sx1 = (bx1 + m - G.x0) / RES, sy0 = GH - (by1 + m - G.y0) / RES, sy1 = GH - (by0 - m - G.y0) / RES;
+  const sc = Math.min(mapc.width / (sx1 - sx0), mapc.height / (sy1 - sy0));
+  const ox = (mapc.width - (sx1 - sx0) * sc) / 2, oy = (mapc.height - (sy1 - sy0) * sc) / 2;
+  mapctx.drawImage(cv, sx0, sy0, sx1 - sx0, sy1 - sy0, ox, oy, (sx1 - sx0) * sc, (sy1 - sy0) * sc);
+  const T = (x, y) => [ox + ((x - G.x0) / RES - sx0) * sc, oy + ((GH - (y - G.y0) / RES) - sy0) * sc];
+  const dot = (x, y, col, r) => { const [a, b] = T(x, y); mapctx.fillStyle = col; mapctx.beginPath(); mapctx.arc(a, b, r, 0, 7); mapctx.fill(); mapctx.strokeStyle = '#0b1020'; mapctx.lineWidth = 2; mapctx.stroke(); };
+  for (const a of f.arrivals) dot(a.x, a.y, a.kind === 'core_ev' ? '#ffd400' : '#8ecae6', 6);
+  for (const mo of memoObjs) if (!mo.userData.got && mo.userData.f === fn) dot(mo.userData.x, mo.userData.y, '#e63946', 9);
+  // 部屋名
+  mapctx.font = '800 12px "M PLUS 1p"'; mapctx.textAlign = 'center';
+  const seen = new Set();
+  D.rooms.forEach((r, i) => {
+    if (r.f !== fn || !S.rooms.has(i)) return; const n = S.raw ? (r.raw || r.n) : r.n; if (!n) return;
+    const [a, b] = T(r.c[0], r.c[1]); const key = n + Math.round(a / 40) + Math.round(b / 40); if (seen.has(key)) return; seen.add(key);
+    mapctx.fillStyle = 'rgba(11,16,32,.75)'; const tw = mapctx.measureText(n).width + 8; mapctx.fillRect(a - tw / 2, b - 9, tw, 16);
+    mapctx.fillStyle = '#ffd400'; mapctx.fillText(n, a, b + 4);
+  });
+  dot(S.x, S.y, '#ff4d6d', 10);
+}
+
+// ============ 会話 ============
+const talkEl = document.getElementById('talk'), txtEl = document.getElementById('txt');
+const PORT = { s: 'assets/p_', k: 'assets/' };
+let queue = [], typing = null, onTalkEnd = null;
+function say(lines, done) { queue = lines.slice(); onTalkEnd = done || null; S.busy = true; talkEl.style.display = 'block'; nextLine(); }
+function nextLine() {
+  if (typing) { clearInterval(typing.id); txtEl.textContent = typing.full; typing = null; return; }
+  const L = queue.shift();
+  if (!L) { talkEl.style.display = 'none'; S.busy = false; const cb = onTalkEnd; onTalkEnd = null; cb && cb(); return; }
+  const [who, face, text] = L;
+  const who_ = document.getElementById('who');
+  const isK = who !== '生活者';
+  who_.className = 'who' + (isK ? ' kage' : '');
+  document.getElementById('whoT').textContent = who;
+  const pl = document.getElementById('porL'), pr = document.getElementById('porR');
+  if (!isK) { pl.src = PORT.s + face + '.png'; pl.style.display = 'block'; pl.style.transform = 'translateY(0)'; pr.style.opacity = .0; }
+  else { pr.src = PORT.k + face + '.png'; pr.style.display = 'block'; pr.style.opacity = 1; pr.style.transform = 'scaleX(-1)'; pl.style.transform = 'translateY(20px)'; }
+  let n = 0; txtEl.textContent = '';
+  typing = { full: text, id: setInterval(() => {
+    n++; txtEl.textContent = text.slice(0, n); if (n % 2 === 0) blip(isK ? 180 : 520, 0.025);
+    if (n >= text.length) { clearInterval(typing.id); typing = null; }
+  }, 28) };
+}
+
+// ============ 音（短い電子音） ============
+let AC = null;
+function blip(freq, dur = 0.06, type = 'square', vol = 0.05) {
+  if (!AC) return; const o = AC.createOscillator(), g = AC.createGain();
+  o.type = type; o.frequency.value = freq; g.gain.value = vol; g.gain.exponentialRampToValueAtTime(0.0001, AC.currentTime + dur);
+  o.connect(g); g.connect(AC.destination); o.start(); o.stop(AC.currentTime + dur);
+}
+function jingle(notes, step = 0.09, type = 'square') { notes.forEach((f, i) => setTimeout(() => blip(f, step * 1.6, type, 0.06), i * step * 1000)); }
+
+// ============ 台詞 ============
+const MEMO_TALK = {
+  jimaku: [['影', 'kage_point', '生放送に字幕をつける部屋……という想定だ。話す言葉を、その場で文字にしていく。'], ['生活者', 'odoroki', 'リアルタイムで！？ 指がつりそう……']],
+  main: [['影', 'kage_te', 'ニュースを伝える大きなスタジオ……のつもりで歩いてくれ。カメラが何台も並ぶ。'], ['生活者', 'kangae', 'この広さ、いったいいくらかかってるのかしら……'], ['影', 'kage_point', 'スタジオの中で［E］だ。中をじっくり見られる。']],
+  news: [['影', 'kage_te', '机が島のように並ぶ。原稿はこういう場所でできあがる。'], ['生活者', 'akire', 'みんな画面とにらめっこね。']],
+  fukucho: [['影', 'kage_point', 'スタジオの「頭脳」だ。モニターの壁を見ながら、映像や音を切り替える。'], ['生活者', 'niyari', 'ボタンがいっぱい！ 押してみたくなる……'], ['影', 'kage_ude', '押すな。'], ['影', 'kage_point', '……と言いたいところだが、部屋の中で［E］を押せば、じっくり見られるぞ。']],
+  dotsu: [['影', 'kage_te', '外国の言葉を、その場で日本語に置き換える小部屋だ。'], ['生活者', 'komari', '聞きながら話すって、どういう頭の構造……？']],
+  big: [['影', 'kage_point', '地下の大きなスタジオだ。照明を吊る格子が天井いっぱいに広がっている。'], ['生活者', 'odoroki', '地面の下に、こんな空間が……！']],
+  radio: [['影', 'kage_te', '声だけで届ける部屋だ。音が響かないように壁が厚い。'], ['生活者', 'kyoton', 'しーっ……静かにしなきゃ。']],
+  kanshi: [['影', 'kage_point', '放送が止まらないように、機械を見張る部屋だ。'], ['生活者', 'kangae', 'ずっと見張ってるの？ 大変ねえ……']],
+};
+const NPC_LINES = [
+  '……（画面から目を離さない）', '締め切りまであと3分なんだ。話しかけないで……', '関係者以外は立入禁止……まあ、いいか。',
+  '今日も異常なし。たぶん。', '受信料の窓口？ ここじゃないよ。', '……あなた、どこの部署の人？', 'コーヒー、どこかに置き忘れたな……',
+];
+const OPENING = [
+  ['影', 'kage', '……来たか。ここが「情報棟」だ。'],
+  ['生活者', 'kyoton', 'え、誰？ 真っ黒……'],
+  ['影', 'kage_te', 'ただの案内役だ。気にするな。'],
+  ['影', 'kage_point', 'この建物には、ニュースや番組を送り出す部屋がぎっしり詰まっている……らしい。'],
+  ['生活者', 'kangae', '受信料で建てたって聞いたけど、中はどうなってるのかしら。'],
+  ['影', 'kage_ude', '取材メモが 8 枚、どこかに落ちている。全部集めて、屋上まで来い。'],
+  ['影', 'kage_point', '入口は西と東に一つずつ。黄色い枠の前で［E］だ。上の階へはエレベーターを使え。'],
+  ['生活者', 'smile', 'よーし、潜入取材ね！'],
+];
+
+// ============ 入力 ============
+const keys = {};
+addEventListener('keydown', e => {
+  if (e.repeat && ['KeyE', 'Space', 'Enter', 'Escape', 'KeyM', 'KeyF'].includes(e.code)) return;
+  keys[e.code] = true; onKey(e);
+});
+addEventListener('keyup', e => { keys[e.code] = false; });
+let drag = null;
+canvas.addEventListener('pointerdown', e => { if (e.pointerType === 'touch') return; drag = { x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); });
+canvas.addEventListener('pointermove', e => { if (!drag) return; S.camYaw += (e.clientX - drag.x) * 0.006; S.camPitch = Math.max(0.12, Math.min(1.25, S.camPitch + (e.clientY - drag.y) * 0.004)); drag = { x: e.clientX, y: e.clientY }; });
+canvas.addEventListener('pointerup', () => { drag = null; });
+canvas.addEventListener('wheel', e => { S.camDist = Math.max(3.5, Math.min(24, S.camDist * (1 + Math.sign(e.deltaY) * 0.1))); }, { passive: true });
+
+// スマホ
+const isTouch = matchMedia('(pointer:coarse)').matches;
+const pad = { x: 0, y: 0, id: null, dash: false };
+if (isTouch) {
+  document.getElementById('pad').style.display = 'block'; document.getElementById('btns').style.display = 'flex';
+  const padEl = document.getElementById('pad'), k = document.getElementById('padk');
+  padEl.addEventListener('pointerdown', e => { pad.id = e.pointerId; padEl.setPointerCapture(e.pointerId); movePad(e); });
+  padEl.addEventListener('pointermove', e => { if (e.pointerId === pad.id) movePad(e); });
+  padEl.addEventListener('pointerup', () => { pad.id = null; pad.x = pad.y = 0; k.style.transform = ''; });
+  function movePad(e) { const r = padEl.getBoundingClientRect(); let dx = e.clientX - r.left - 70, dy = e.clientY - r.top - 70; const l = Math.hypot(dx, dy); if (l > 55) { dx *= 55 / l; dy *= 55 / l; } pad.x = dx / 55; pad.y = dy / 55; k.style.transform = `translate(${dx}px,${dy}px)`; }
+  document.getElementById('bAct').addEventListener('pointerdown', () => act());
+  const bd = document.getElementById('bDash'); bd.addEventListener('pointerdown', () => pad.dash = true); bd.addEventListener('pointerup', () => pad.dash = false);
+  document.getElementById('bMap').addEventListener('pointerdown', () => toggleMap());
+  let tc = null;
+  canvas.addEventListener('pointerdown', e => { if (e.pointerType === 'touch') { tc = { id: e.pointerId, x: e.clientX, y: e.clientY }; } });
+  canvas.addEventListener('pointermove', e => { if (tc && e.pointerId === tc.id) { S.camYaw += (e.clientX - tc.x) * 0.008; S.camPitch = Math.max(0.12, Math.min(1.25, S.camPitch + (e.clientY - tc.y) * 0.005)); tc.x = e.clientX; tc.y = e.clientY; } });
+  canvas.addEventListener('pointerup', e => { if (tc && e.pointerId === tc.id) tc = null; });
+}
+talkEl.addEventListener('pointerdown', () => nextLine());
+
+let menu = null;
+function onKey(e) {
+  if (!started) { if (['Enter', 'Space', 'KeyE'].includes(e.code)) start(); return; }
+  if (document.getElementById('result').style.display === 'flex') return;
+  if (S.battle) { battleKey(e); e.preventDefault(); return; }
+  if (e.code === 'KeyB') { BGM.on = !BGM.on; document.getElementById('optBgm').checked = BGM.on; return; }
+  if (e.code === 'Escape') { if (menu) return closeMenu(); if (mapOpen) return toggleMap(); togglePause(); return; }
+  if (paused) return;
+  if (menu) {
+    if (['ArrowUp', 'KeyW'].includes(e.code)) moveSel(-1);
+    else if (['ArrowDown', 'KeyS'].includes(e.code)) moveSel(1);
+    else if (['Enter', 'Space', 'KeyE'].includes(e.code)) chooseMenu();
+    e.preventDefault(); return;
+  }
+  if (talkEl.style.display === 'block') { if (['Enter', 'Space', 'KeyE'].includes(e.code)) nextLine(); e.preventDefault(); return; }
+  if (SWG.active) { const n = { Digit1: 1, Digit2: 2, Digit3: 3, Numpad1: 1, Numpad2: 2, Numpad3: 3 }[e.code]; if (n) swPress(n); e.preventDefault(); return; }
+  if (['Enter', 'Space', 'KeyE'].includes(e.code)) { act(); e.preventDefault(); }
+  if (e.code === 'KeyM') toggleMap();
+  if (e.code === 'KeyF') { S.fog = !S.fog; document.getElementById('optFog').checked = S.fog; setSky(); }
+  if (e.code === 'KeyC') { S.look = S.look === '2d' ? '3d' : '2d'; document.getElementById('opt2d').checked = S.look === '2d'; }
+}
+let paused = false;
+function togglePause() { paused = !paused; document.getElementById('pause').style.display = paused ? 'flex' : 'none'; }
+document.getElementById('btnResume').onclick = () => togglePause();
+document.getElementById('optFog').onchange = e => { S.fog = e.target.checked; setSky(); };
+document.getElementById('optRaw').onchange = e => { S.raw = e.target.checked; S.roomNow = -2; };
+document.getElementById('opt2d').onchange = e => { S.look = e.target.checked ? '2d' : '3d'; };
+document.getElementById('optBgm').onchange = e => { BGM.on = e.target.checked; };
+let mapOpen = false;
+function toggleMap() { if (S.sp && !mapOpen) return; mapOpen = !mapOpen; document.getElementById('mapbig').style.display = mapOpen ? 'block' : 'none'; if (mapOpen) drawBigMap(); }
+
+// ============ 調べる ============
+let near = null;
+function findNear() {
+  const P = { x: S.x, y: S.y };
+  const d2 = (x, y) => (x - P.x) ** 2 + (y - P.y) ** 2;
+  if (S.sp) {
+    if (SWG.active) return null;
+    if (S.view) return { t: 'view', label: S.view.tv ? '席を立つ' : 'もどる' };
+    let best = null;
+    for (const h of SP[S.sp].hot) { const d = d2(h.x, h.y); if (d < h.r * h.r && (!best || d < best.d)) best = { t: 'hot', h, d, label: h.label }; }
+    return best;
+  }
+  if (S.f === '3F') for (const e of D.entrances) {
+    const p = S.outdoors ? e.out : e.inn;
+    if (d2(p[0], p[1]) < 2.2 ** 2) return { t: 'door', e, label: S.outdoors ? '中に入る' : '外に出る' };
+  }
+  if (S.outdoors) return null;
+  for (const m of memoObjs) if (!m.userData.got && m.userData.f === S.f && d2(m.userData.x, m.userData.y) < 2.0 ** 2) return { t: 'memo', m, label: '取材メモを拾う' };
+  if (goalObj && goalObj.visible && d2(D.goal.x, D.goal.y) < 3 ** 2) return { t: 'goal', label: '景色をながめる' };
+  for (const n of npcSprites) if (n.visible && d2(n.userData.x, n.userData.y) < 1.8 ** 2) return { t: 'npc', n, label: '話しかける' };
+  for (const a of FL[S.f].arrivals) if (d2(a.x, a.y) < 2.0 ** 2) return { t: 'ev', a, label: a.kind === 'core_ev' ? 'エレベーター' : '階段' };
+  const r = roomAt(S.f, S.x, S.y);
+  if (r >= 0 && !(S.spCool > 0)) {
+    const R_ = D.rooms[r];
+    if (R_.k === 'studio' && !/ラジオ|音声/.test(R_.n)) return { t: 'spin', sp: 'studio', label: 'スタジオの中をじっくり見る' };
+    if (R_.k === 'subcontrol' || R_.k === 'audio_sub') return { t: 'spin', sp: 'sub', label: '副調整室をじっくり見る' };
+  }
+  return null;
+}
+function act() {
+  if (S.busy || !near) return;
+  if (near.t === 'view') { blip(440, 0.06); return exitView(); }
+  if (near.t === 'hot') { blip(330, 0.08); return near.h.fn(); }
+  if (near.t === 'spin') return enterSp(near.sp);
+  if (near.t === 'door') { const e = near.e; transition(S.outdoors ? '中へ' : '外へ', () => { S.outdoors = !S.outdoors; const p = S.outdoors ? e.out : e.inn; S.x = p[0]; S.y = p[1]; const dx = e.inn[0] - e.out[0], dy = e.inn[1] - e.out[1]; S.yaw = Math.atan2(dy, dx) + (S.outdoors ? Math.PI : 0); S.camYaw = S.yaw + Math.PI; enterFloor('3F'); S.roomNow = -2; }); return; }
+  if (near.t === 'memo') return getMemo(near.m);
+  if (near.t === 'npc') { blip(330, 0.08); return say([['職員の影', 'kage', NPC_LINES[Math.floor(Math.random() * NPC_LINES.length)]]]); }
+  if (near.t === 'ev') return openMenu(near.a);
+  if (near.t === 'goal') return S.endShown && S.bossBeaten ? ending() : bossOrEnding();
+}
+function getMemo(m) {
+  m.userData.got = true; m.visible = false; S.memos++;
+  P.hp = pMaxHP(); P.sp = pMaxSP(); P.items.ame++; const ups = gainExp(20);
+  document.getElementById('stMemo').textContent = S.memos;
+  const g = document.getElementById('get'); document.getElementById('getB').textContent = `${S.memos} / ${D.memos.length}`;
+  g.classList.add('on'); jingle([523, 659, 784, 1046], 0.08);
+  S.busy = true;
+  setTimeout(() => {
+    g.classList.remove('on');
+    const lines = (MEMO_TALK[m.userData.key] || []).slice();
+    if (S.memos >= D.memos.length) {
+      lines.push(['影', 'kage_ude', 'メモはそろったな。最上階の屋上へ行け。赤い光が目印だ。']);
+    } else lines.push(['生活者', 'point', `メモはあと ${D.memos.length - S.memos} 枚ね！`]);
+    lines.push(['影', 'kage_te', `体力と気力が戻った。のど飴も 1 つ拾ったぞ。${ups.length ? `……レベルも ${P.lv} に上がった。` : ''}`]);
+    const nw = SKILLS.filter(s => ups.includes(s.lv)); for (const s of nw) lines.push(['生活者', 'niyari', `わざ「${s.name}」を覚えた！`]);
+    say(lines, () => applyFloorVisibility());
+  }, 1100);
+}
+function ending() {
+  say([
+    ['生活者', 'banzai', 'わあ……渋谷の街が一望できる！'],
+    ['影', 'kage_te', '……お前が払っている受信料も、この景色の一部だ。'],
+    ['生活者', 'gaan', 'なんか、複雑……！'],
+    ['影', 'kage', '取材はここまでだ。また来い。'],
+  ], () => {
+    const sec = Math.round((performance.now() - S.t0) / 1000);
+    document.getElementById('rs1').textContent = `かかった時間　${Math.floor(sec / 60)}分${sec % 60}秒`;
+    document.getElementById('rs2').textContent = `取材メモ　${S.memos} / ${D.memos.length} 枚`;
+    document.getElementById('rs3').textContent = `見つけた場所　${S.rooms.size} か所`;
+    document.getElementById('rs4').textContent = `言い負かした相手　${P.wins} 人＋会長　／　Lv ${P.lv}` + (S.swBest !== undefined ? `　／　スイッチング ${S.swBest} / 8` : '');
+    document.getElementById('result').style.display = 'flex'; jingle([392, 523, 659, 784, 659, 1046], 0.12);
+  });
+}
+document.getElementById('btnCont').onclick = () => { document.getElementById('result').style.display = 'none'; S.done = true; };
+
+// ============ エレベーター・階段 ============
+function openMenu(a) {
+  const isEV = a.kind === 'core_ev';
+  const cur = FL[S.f].idx;
+  const opts = [];
+  for (const fn of FLOOR_NAMES) {
+    const f = FL[fn];
+    if (!isEV && Math.abs(f.idx - cur) !== 1) continue;
+    if (fn === S.f) { if (isEV) opts.push({ fn, cur: true }); continue; }
+    // 行き先：同じ種類で今のコアに近い到着点（広い場所を優先）
+    let best = null;
+    for (const b of f.arrivals) {
+      const dd = Math.hypot(b.cx - a.cx, b.cy - a.cy) + (b.kind === a.kind ? 0 : 25) + (b.size > 1500 ? 0 : 60);
+      if (!best || dd < best.dd) best = { dd, b };
+    }
+    if (best) opts.push({ fn, b: best.b });
+  }
+  opts.reverse();
+  const ci = opts.findIndex(o => o.cur);
+  menu = { opts, sel: ci > 0 ? ci - 1 : Math.max(0, opts.findIndex(o => !o.cur)) };
+  document.getElementById('menuT').textContent = isEV ? 'エレベーター' : '階段';
+  renderMenu(); document.getElementById('menu').style.display = 'block'; S.busy = true; blip(880, 0.12, 'sine', 0.08);
+}
+function renderMenu() {
+  const L = document.getElementById('menuL'); L.innerHTML = '';
+  menu.opts.forEach((o, i) => {
+    const d = document.createElement('div'); d.className = 'it' + (i === menu.sel ? ' sel' : '') + (o.cur ? ' cur' : '');
+    const visited = !!inner[o.fn];
+    d.innerHTML = `<span>${o.fn}<small>${o.cur ? 'いまの階' : o.fn === (D.goal && D.goal.f) ? '最上階' : FL[o.fn].z < D.ground_z - 1 ? '地下' : visited ? '行ったことがある' : ''}</small></span>`;
+    d.onclick = () => { menu.sel = i; chooseMenu(); };
+    L.appendChild(d);
+  });
+}
+function moveSel(d) { const n = menu.opts.length; do { menu.sel = (menu.sel + d + n) % n; } while (menu.opts[menu.sel].cur && n > 1); renderMenu(); blip(660, 0.04); }
+function closeMenu() { document.getElementById('menu').style.display = 'none'; menu = null; S.busy = false; }
+function chooseMenu() {
+  const o = menu.opts[menu.sel]; if (!o || o.cur) return closeMenu();
+  closeMenu(); S.busy = true;
+  transition(o.fn, () => { enterFloor(o.fn); S.x = o.b.x; S.y = o.b.y; S.yaw = o.b.yaw; S.camYaw = S.yaw + Math.PI; S.roomNow = -2; });
+}
+function transition(label, mid) {
+  const w = document.getElementById('wipe'); document.getElementById('wipeT').textContent = label;
+  S.busy = true; jingle([784, 988], 0.1, 'sine');
+  w.animate([{ clipPath: 'polygon(0 0,0 0,-20% 100%,-20% 100%)' }, { clipPath: 'polygon(0 0,120% 0,100% 100%,-20% 100%)' }], { duration: 380, easing: 'cubic-bezier(.6,0,.4,1)', fill: 'forwards' })
+    .onfinish = () => {
+      mid();
+      setTimeout(() => {
+        w.animate([{ clipPath: 'polygon(0 0,120% 0,100% 100%,-20% 100%)' }, { clipPath: 'polygon(120% 0,120% 0,100% 100%,100% 100%)' }], { duration: 380, easing: 'cubic-bezier(.6,0,.4,1)', fill: 'forwards' })
+          .onfinish = () => { S.busy = false; };
+      }, 450);
+    };
+}
+
+// ============ 場所の表示 ============
+let bannerT = null;
+function updatePlace() {
+  const r = S.outdoors ? -1 : roomAt(S.f, S.x, S.y);
+  if (r === S.roomNow) return; S.roomNow = r;
+  let name = S.outdoors ? '情報棟の外' : '';
+  if (r >= 0) { const R = D.rooms[r]; name = S.raw ? (R.raw || R.n) : R.n; }
+  document.getElementById('plF').textContent = S.outdoors ? '外' : S.f;
+  if (name) document.getElementById('plN').textContent = name;
+  else if (!S.outdoors) document.getElementById('plN').textContent = '通路';
+  if (r >= 0 && name && !S.rooms.has(r)) {
+    S.rooms.add(r); document.getElementById('stRoom').textContent = S.rooms.size;
+    const k = D.rooms[r].k;
+    if (['studio', 'subcontrol', 'news', 'booth', 'control', 'edit', 'open'].includes(k) || S.rooms.size < 3) {
+      document.getElementById('bnS').textContent = S.f + '　発見！';
+      document.getElementById('bnT').textContent = name;
+      const b = document.getElementById('banner'); b.classList.add('on'); blip(988, 0.08, 'triangle');
+      clearTimeout(bannerT); bannerT = setTimeout(() => b.classList.remove('on'), 1800);
+    }
+  }
+}
+
+// ============ じっくり見る場面（スタジオ・副調整室） ============
+const kageTexP = new THREE.TextureLoader().load('assets/kage_point.png'); kageTexP.colorSpace = THREE.SRGBColorSpace;
+const kageTexU = new THREE.TextureLoader().load('assets/kage_ude.png'); kageTexU.colorSpace = THREE.SRGBColorSpace;
+const ONAIR = { cam: 2, live: false, bars: 0 };
+const SP = {};
+let SWG = { active: false };
+function staffSprite(tex, x, y, z = 0, h = 1.7) {
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, alphaTest: 0.3 }));
+  s.scale.set(h * 0.5625, h, 1); s.position.copy(V(x, y, z + h / 2)); return s;
+}
+function liveCanvas(w, h) {
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
+  return { cv, c: cv.getContext('2d'), t };
+}
+const cloneTex = t => { const c = t.clone(); c.needsUpdate = true; return c; };
+const TEX_PANEL = canvasTex(128, 128, (c, w, h) => {
+  c.fillStyle = '#2a3040'; c.fillRect(0, 0, w, h);
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { c.fillStyle = (i + j) % 2 ? '#323a4e' : '#2d3446'; c.fillRect(i * 32 + 2, j * 32 + 2, 28, 28); }
+}, true);
+const TEX_BARS = canvasTex(320, 180, (c, w, h) => {
+  ['#c0c0c0', '#c0c000', '#00c0c0', '#00c000', '#c000c0', '#c00000', '#0000c0'].forEach((col, i) => { c.fillStyle = col; c.fillRect(i * w / 7, 0, w / 7 + 1, h * 0.7); });
+  c.fillStyle = '#111'; c.fillRect(0, h * 0.7, w, h * 0.3); c.fillStyle = '#fff'; c.font = '900 26px "M PLUS 1p"'; c.fillText('NO SIGNAL', 90, h * 0.9);
+});
+const TEX_SWITCHER = canvasTex(512, 96, (c, w, h) => {
+  c.fillStyle = '#1b1f2a'; c.fillRect(0, 0, w, h);
+  const cols = ['#e63946', '#2a9d8f', '#ffd400', '#4cc9f0', '#f4a261', '#9b5de5'];
+  for (let r = 0; r < 3; r++) for (let k = 0; k < 22; k++) {
+    c.fillStyle = r === 0 && k < 4 ? '#e63946' : r === 1 && k < 4 ? '#3cff8a' : (k * 7 + r * 3) % 5 ? '#59617a' : cols[(k + r) % cols.length];
+    c.fillRect(10 + k * 18, 10 + r * 24, 14, 16);
+  }
+  c.fillStyle = '#0b0d12'; c.fillRect(430, 14, 16, 70); c.fillStyle = '#d0d4da'; c.fillRect(420, 34, 36, 12);
+});
+const TEX_FADER = canvasTex(512, 128, (c, w, h) => {
+  c.fillStyle = '#20242f'; c.fillRect(0, 0, w, h);
+  for (let k = 0; k < 24; k++) {
+    const x = 10 + k * 20; c.fillStyle = '#0b0d12'; c.fillRect(x + 6, 40, 4, 80);
+    c.fillStyle = '#e9e4d8'; c.fillRect(x, 40 + ((k * 37) % 60), 16, 8);
+    for (let j = 0; j < 4; j++) { c.fillStyle = j === 0 && k % 3 === 0 ? '#e63946' : '#59617a'; c.beginPath(); c.arc(x + 8, 8 + j * 8, 3, 0, 7); c.fill(); }
+  }
+});
+// スタジオのカメラ 3 台（副調整室のモニターと返しのモニターに映す）
+const CAMS = [
+  { pos: [7.4, 5.8, 1.6], look: [11.1, 13.2, 1.5], fov: 20 },
+  { pos: [12.0, 5.2, 1.6], look: [12.0, 13.2, 1.4], fov: 30 },
+  { pos: [16.6, 5.8, 2.1], look: [12.4, 14.0, 1.5], fov: 44 },
+];
+// のぞく位置＝本体のレンズより少し前
+CAMS.forEach(c => { const dx = c.look[0] - c.pos[0], dy = c.look[1] - c.pos[1], dz = c.look[2] - c.pos[2], L = Math.hypot(dx, dy, dz); c.eye = [c.pos[0] + dx / L * 0.8, c.pos[1] + dy / L * 0.8, c.pos[2] + dz / L * 0.8]; });
+const RTS = CAMS.map(() => new THREE.WebGLRenderTarget(384, 216, { colorSpace: THREE.SRGBColorSpace }));
+RTS.forEach(r => { r.texture.colorSpace = THREE.SRGBColorSpace; });
+const RTCAM = CAMS.map(c => { const k = new THREE.PerspectiveCamera(c.fov, 16 / 9, 0.1, 200); k.position.copy(V(...c.eye)); k.lookAt(V(...c.look)); return k; });
+
+function roomShell(sc, W, Dp, H, wallMat, floorMat, ceilColor) {
+  const fl = new THREE.Mesh(new THREE.PlaneGeometry(W, Dp), floorMat); fl.rotation.x = -Math.PI / 2; fl.position.copy(V(W / 2, Dp / 2, 0)); sc.add(fl);
+  const ce = new THREE.Mesh(new THREE.PlaneGeometry(W, Dp), new THREE.MeshBasicMaterial({ color: ceilColor })); ce.rotation.x = Math.PI / 2; ce.position.copy(V(W / 2, Dp / 2, H)); sc.add(ce);
+  const g = [boxGeo(-0.15, 0, W + 0.15, 0, 0.3, 0, H), boxGeo(-0.15, Dp, W + 0.15, Dp, 0.3, 0, H), boxGeo(0, 0, 0, Dp, 0.3, 0, H), boxGeo(W, 0, W, Dp, 0.3, 0, H)];
+  const m = meshOf(g, wallMat); sc.add(m);
+}
+function door(sc, x, y, label, H = 2.4) {
+  const g = new THREE.Group();
+  g.add(new THREE.Mesh(new THREE.BoxGeometry(1.6, H, 0.08), toon('#4a5266')).translateY(H / 2));
+  const fr = new THREE.MeshBasicMaterial({ color: '#ffd400' });
+  g.add(new THREE.Mesh(new THREE.BoxGeometry(0.1, H, 0.12), fr).translateX(-0.85).translateY(H / 2));
+  g.add(new THREE.Mesh(new THREE.BoxGeometry(0.1, H, 0.12), fr).translateX(0.85).translateY(H / 2));
+  g.add(new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.1, 0.12), fr).translateY(H));
+  g.position.copy(V(x, y + 0.2, 0)); sc.add(g);
+  const s = textSprite(label, '#ffd400', '#14213d', 0.7); s.position.copy(V(x, y + 0.4, H + 0.6)); sc.add(s);
+}
+function mkWalk(sp) {
+  sp.walk = (x, y) => {
+    const r = 0.3; if (x < r + 0.15 || y < r + 0.15 || x > sp.W - r - 0.15 || y > sp.D - r - 0.15) return false;
+    for (const b of sp.boxes) if (x > b[0] - r && x < b[2] + r && y > b[1] - r && y < b[3] + r) return false;
+    return true;
+  };
+  sp.inRoom = (x, y) => x > 0.35 && y > 0.35 && x < sp.W - 0.35 && y < sp.D - 0.35;
+}
+
+// ---- スタジオ ----
+function buildStudio() {
+  const sc = new THREE.Scene(); sc.background = new THREE.Color('#05070d'); sc.fog = new THREE.Fog('#05070d', 30, 70);
+  sc.add(new THREE.HemisphereLight('#c9d6ff', '#1a1f2e', 0.9));
+  const key = new THREE.PointLight('#ffe6c4', 60, 22, 1.3); key.position.copy(V(12, 8, 5.5)); sc.add(key);
+  const fill = new THREE.PointLight('#9fc6ff', 25, 16, 1.4); fill.position.copy(V(5, 12, 4)); sc.add(fill);
+  const W = 24, Dp = 18, H = 8;
+  const fm = toon('#ffffff', { map: cloneTex(TEX_TILE) }); fm.map.repeat.set(12, 9); fm.color.set('#4a5470');
+  const wm = toon('#ffffff', { map: cloneTex(TEX_PANEL) }); wm.map.repeat.set(10, 4);
+  roomShell(sc, W, Dp, H, wm, fm, '#0b0e16');
+  // 床のバミリ
+  for (const [x, y, c] of [[12, 9.6, '#ffd400'], [7.4, 6.6, '#e63946'], [12, 6.0, '#e63946'], [16.6, 6.6, '#e63946']]) {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.08), new THREE.MeshBasicMaterial({ color: c })); m.rotation.x = -Math.PI / 2; m.position.copy(V(x, y, 0.01)); sc.add(m);
+    const m2 = m.clone(); m2.rotation.z = Math.PI / 2; sc.add(m2);
+  }
+  // 奥の大きな画面
+  const led = liveCanvas(768, 272);
+  const ledM = new THREE.Mesh(new THREE.PlaneGeometry(15, 5.3), new THREE.MeshBasicMaterial({ map: led.t }));
+  ledM.position.copy(V(12, 17.7, 3.9)); sc.add(ledM);
+  sc.add(meshOf([rectGeo(12, 17.85, 15.6, 0.2, 0, 1.0, 5.9)], toon('#10131c')));
+  // 台（ライザー）とキャスター机
+  sc.add(meshOf([rectGeo(12, 13.5, 14, 6.6, 0, 0, 0.3)], toon('#1d2a4a')));
+  const strip = new THREE.Mesh(new THREE.BoxGeometry(14, 0.05, 0.06), new THREE.MeshBasicMaterial({ color: '#4cc9f0' })); strip.position.copy(V(12, 10.2, 0.28)); sc.add(strip);
+  const desk = [], front = [];
+  const DC = [12, 13.6], DR = 1.5, NSEG = 7, STEP = 140 / (NSEG - 1);
+  for (let k = 0; k < NSEG; k++) {
+    const a = (200 + k * STEP) * Math.PI / 180, r = DR, sw = 2 * (r + 0.4) * Math.sin(STEP * Math.PI / 360) + 0.06;
+    const x = DC[0] + Math.cos(a) * r, y = DC[1] + Math.sin(a) * r;
+    desk.push(rectGeo(x, y, sw, 0.75, a + Math.PI / 2, 0.3, 0.62));
+    front.push(rectGeo(DC[0] + Math.cos(a) * (r + 0.39), DC[1] + Math.sin(a) * (r + 0.39), sw, 0.04, a + Math.PI / 2, 0.62, 0.1));
+  }
+  sc.add(meshOf(desk, toon('#f4f1ea')));
+  sc.add(new THREE.Mesh(mergeGeometries(front), new THREE.MeshBasicMaterial({ color: '#4cc9f0' })));
+  sc.add(meshOf([rectGeo(11.1, 13.35, 0.55, 0.55, 0, 0.3, 0.5), rectGeo(12.9, 13.35, 0.55, 0.55, 0, 0.3, 0.5), rectGeo(11.1, 13.65, 0.55, 0.1, 0, 0.8, 0.6), rectGeo(12.9, 13.65, 0.55, 0.1, 0, 0.8, 0.6)], toon('#1f2a44')));
+  sc.add(staffSprite(kageTex, 11.1, 13.25, 0.45, 1.3));
+  // カメラ 3 台（台座・本体・プロンプター・番号・タリー）
+  const tally = [];
+  CAMS.forEach((c, i) => {
+    const [x, y] = c.pos; const rot = Math.atan2(c.look[1] - y, c.look[0] - x);
+    const g = [rectGeo(x, y, 0.9, 0.9, rot, 0, 0.2), rectGeo(x, y, 0.2, 0.2, rot, 0.2, 1.05), rectGeo(x - Math.cos(rot) * 0.1, y - Math.sin(rot) * 0.1, 0.75, 0.42, rot, 1.25, 0.45),
+      rectGeo(x + Math.cos(rot) * 0.42, y + Math.sin(rot) * 0.42, 0.18, 0.5, rot, 1.2, 0.6), rectGeo(x - Math.cos(rot) * 0.55, y - Math.sin(rot) * 0.55, 0.5, 0.08, rot, 1.15, 0.06)];
+    sc.add(meshOf(g, toon('#2c2f36')));
+    const tl = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), new THREE.MeshBasicMaterial({ color: '#330000' }));
+    tl.position.copy(V(x, y, 1.78)); sc.add(tl); tally.push(tl);
+    const s = textSprite(String(i + 1), '#ffffff', '#14213d', 0.55); s.position.copy(V(x, y, 2.15)); sc.add(s);
+  });
+  // 返しのモニター（いま本番に出ている映像）
+  const retMat = new THREE.MeshBasicMaterial({ map: RTS[1].texture });
+  const returnMons = [];
+  for (const [x, y] of [[6.2, 9.3], [17.8, 9.3]]) {
+    const g = new THREE.Group();
+    g.add(new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.7, 0.1), toon('#15171d')));
+    const scr = new THREE.Mesh(new THREE.PlaneGeometry(1.04, 0.585), retMat); scr.position.z = 0.051; g.add(scr);
+    g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.2, 6), toon('#2c2f36')).translateY(-0.95));
+    g.position.copy(V(x, y, 1.55)); g.rotation.y = Math.atan2(13.3 - y, 12 - x) + Math.PI / 2; sc.add(g); returnMons.push(g);
+  }
+  // 照明の格子と灯体・光の円錐
+  const grid = [];
+  for (let k = 0; k <= 6; k++) { grid.push(rectGeo(12, 3 + k * 2.2, 20, 0.1, 0, 7.2, 0.1)); grid.push(rectGeo(3 + k * 3, 9.6, 0.1, 13.5, 0, 7.2, 0.1)); }
+  sc.add(meshOf(grid, toon('#3a404e'), false));
+  const beamMat = new THREE.MeshBasicMaterial({ color: '#fff1c9', transparent: true, opacity: 0.06, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+  for (const [x, y, tx, ty] of [[8, 9.2, 10.9, 13.9], [12, 8.6, 12, 13.6], [16, 9.2, 13.1, 13.9], [6, 14, 8, 15.5], [18, 14, 16, 15.5], [12, 16, 12, 15]]) {
+    const fx = new THREE.Group(); fx.position.copy(V(x, y, 7.05));
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 0.45, 10), toon('#1b1e26')); fx.add(body);
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(1.1, 6.6, 20, 1, true), beamMat); cone.geometry.translate(0, -3.3, 0); fx.add(cone);
+    const lens = new THREE.Mesh(new THREE.CircleGeometry(0.17, 12), new THREE.MeshBasicMaterial({ color: '#fff6d8' })); lens.rotation.x = Math.PI / 2; lens.position.y = -0.23; fx.add(lens);
+    const dir = V(tx, ty, 0).sub(V(x, y, 7.05)); fx.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), dir.normalize());
+    sc.add(fx);
+  }
+  // フロアディレクター・ON AIR
+  const fd = staffSprite(kageTexP, 4.2, 8.4, 0, 1.7); sc.add(fd);
+  const onair = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.45, 0.12), new THREE.MeshBasicMaterial({ color: '#3a0a0a' })); onair.position.copy(V(3, 0.1, 3.1)); sc.add(onair);
+  const ost = textSprite('ON AIR', '#e63946', '#ffffff', 0.5); ost.position.copy(V(3, 0.35, 3.1)); sc.add(ost);
+  door(sc, 3, 0, 'スタジオの出口');
+  const sp = {
+    key: 'studio', title: 'スタジオ', scene: sc, W, D: Dp, ceil: 6.6, spawn: { x: 3.2, y: 3.4, yaw: Math.PI / 2 }, returnMons, tally,
+    boxes: [[5, 10.2, 19, 16.8], [0, 17.0, 24, 18], ...CAMS.map(c => [c.pos[0] - 0.55, c.pos[1] - 0.55, c.pos[0] + 0.55, c.pos[1] + 0.55]), [5.9, 9.0, 6.5, 9.6], [17.5, 9.0, 18.1, 9.6], [3.9, 8.1, 4.5, 8.7]],
+  };
+  mkWalk(sp);
+  sp.hot = [
+    { x: 3, y: 0.9, r: 1.3, label: 'スタジオを出る', fn: exitSp },
+    { x: 12.9, y: 9.6, r: 1.3, label: 'キャスター席に座る', fn: sitAnchor },
+    ...CAMS.map((c, i) => { const rot = Math.atan2(c.look[1] - c.pos[1], c.look[0] - c.pos[0]); return { x: c.pos[0] - Math.cos(rot) * 1.1, y: c.pos[1] - Math.sin(rot) * 1.1, r: 1.0, label: `カメラ${i + 1}をのぞく`, fn: () => lookCam(i) }; }),
+    { x: 4.2, y: 7.3, r: 1.3, label: '話しかける', fn: () => say([['フロアの影', 'kage_point', ['本番まで、あと10分！', 'カメラの前を横切らないで！', '足もとのケーブルに気をつけて。', '……台本？ さっき変わったよ。'][Math.floor(Math.random() * 4)]]]) },
+  ];
+  sp.intro = [
+    ['影', 'kage_te', 'ここがスタジオ……のつもりで作った場所だ。正面の大きな画面、天井の照明、カメラが3台。'],
+    ['生活者', 'odoroki', 'テレビで見るのと全然ちがう！ 天井、高っ！'],
+    ['影', 'kage_point', 'キャスター席に座ってみろ。カメラにどう映るか分かる。カメラの後ろに立てば、のぞくこともできる。'],
+  ];
+  let ledT = 0;
+  sp.update = (t, dt, noRT) => {
+    ledT -= dt; if (ledT <= 0) { ledT = 0.08; drawLED(led, t); }
+    tally.forEach((m, i) => m.material.color.set(i + 1 === ONAIR.cam ? (ONAIR.live || Math.sin(t * 4) > -0.2 ? '#ff2a2a' : '#550000') : '#220000'));
+    onair.material.color.set(ONAIR.live ? '#ff2a2a' : '#3a0a0a');
+    retMat.map = RTS[ONAIR.cam - 1].texture;
+    if (!noRT) renderStudioRT([ONAIR.cam - 1]);
+  };
+  return sp;
+}
+const SKY_ROW = Array.from({ length: 40 }, (_, i) => [i * 20 + ((i * 37) % 9), 40 + ((i * 53) % 70)]);
+function drawLED(L, t) {
+  const c = L.c, w = L.cv.width, h = L.cv.height;
+  const g = c.createLinearGradient(0, 0, w, h); g.addColorStop(0, '#0a1a4a'); g.addColorStop(1, '#1d4fb8'); c.fillStyle = g; c.fillRect(0, 0, w, h);
+  c.save(); c.globalAlpha = 0.12; c.fillStyle = '#ffffff';
+  for (let i = 0; i < 7; i++) { const x = ((t * 90 + i * 150) % 1100) - 250; c.beginPath(); c.moveTo(x, 0); c.lineTo(x + 60, 0); c.lineTo(x - 40, h); c.lineTo(x - 100, h); c.fill(); }
+  c.restore();
+  c.fillStyle = '#0b1534'; for (const [x, bh] of SKY_ROW) c.fillRect(x, h - bh, 18, bh);
+  c.fillStyle = '#ffffff'; c.font = 'italic 900 104px "M PLUS 1p",sans-serif'; c.shadowColor = '#000'; c.shadowBlur = 0; c.shadowOffsetX = 6; c.shadowOffsetY = 6;
+  c.fillText('ニュース', 60, 150); c.shadowOffsetX = c.shadowOffsetY = 0;
+  c.fillStyle = '#ffd400'; c.fillRect(60, 175, 420, 10);
+  c.fillStyle = '#e63946'; c.fillRect(w - 170, 24, 140, 46); c.fillStyle = '#fff'; c.font = '900 30px "M PLUS 1p"'; c.fillText('● LIVE', w - 160, 58);
+  const d = new Date(); c.font = '900 34px "M PLUS 1p"'; c.fillText(`${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`, w - 140, h - 30);
+  L.t.needsUpdate = true;
+}
+function renderStudioRT(list) {
+  const st = SP.studio; if (!st) return;
+  st.returnMons.forEach(m => m.visible = false);
+  for (const i of list) { renderer.setRenderTarget(RTS[i]); renderer.render(st.scene, RTCAM[i]); }
+  renderer.setRenderTarget(null);
+  st.returnMons.forEach(m => m.visible = true);
+}
+
+// ---- 副調整室 ----
+function buildSub() {
+  if (!SP.studio) SP.studio = buildStudio();
+  const sc = new THREE.Scene(); sc.background = new THREE.Color('#04060b'); sc.fog = new THREE.Fog('#04060b', 18, 40);
+  sc.add(new THREE.HemisphereLight('#a9bcef', '#1c2233', 1.1));
+  const warm = new THREE.PointLight('#ffe2b8', 18, 12, 1.4); warm.position.copy(V(7, 3.5, 3.2)); sc.add(warm);
+  const glow = new THREE.PointLight('#7fb2ff', 22, 12, 1.4); glow.position.copy(V(7, 8.5, 2.4)); sc.add(glow);
+  const W = 14, Dp = 10, H = 3.6;
+  const fm = toon('#ffffff', { map: cloneTex(TEX_TILE) }); fm.map.repeat.set(7, 5); fm.color.set('#3a4258');
+  const wm = toon('#ffffff', { map: cloneTex(TEX_PANEL) }); wm.map.repeat.set(6, 2);
+  roomShell(sc, W, Dp, H, wm, fm, '#0d1018');
+  // モニターの壁
+  sc.add(meshOf([rectGeo(7, 9.8, 12.4, 0.3, 0, 0.6, 2.9)], toon('#0c0e14')));
+  const mon = (x, z, w, h, mat, frame) => {
+    if (frame) { const f = new THREE.Mesh(new THREE.PlaneGeometry(w + 0.12, h + 0.12), new THREE.MeshBasicMaterial({ color: frame })); f.position.copy(V(x, 9.62, z)); sc.add(f); }
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat); m.position.copy(V(x, 9.6, z)); sc.add(m); return m;
+  };
+  const pgmMat = new THREE.MeshBasicMaterial({ map: RTS[1].texture }), pvwMat = new THREE.MeshBasicMaterial({ map: RTS[0].texture });
+  mon(5.6, 2.15, 2.6, 1.46, pgmMat, '#e63946'); mon(8.4, 2.15, 2.6, 1.46, pvwMat, '#3cff8a');
+  const lp = textSprite('PGM（本番）', '#e63946', '#ffffff', 0.27); lp.position.copy(V(5.6, 9.45, 3.03)); sc.add(lp);
+  const lv = textSprite('PVW（次）', '#3cff8a', '#14213d', 0.27); lv.position.copy(V(8.4, 9.45, 3.03)); sc.add(lv);
+  const camMats = RTS.map(r => new THREE.MeshBasicMaterial({ map: r.texture }));
+  const scrMat = new THREE.MeshBasicMaterial({ map: TEX_SCREENS });
+  const clock = liveCanvas(256, 96); const clockMat = new THREE.MeshBasicMaterial({ map: clock.t });
+  [[10.6, 2.55, camMats[0], 'CAM1'], [11.7, 2.55, camMats[1], 'CAM2'], [12.8, 2.55, camMats[2], 'CAM3'], [10.6, 1.85, scrMat], [11.7, 1.85, scrMat], [12.8, 1.85, clockMat],
+    [1.2, 2.55, scrMat], [2.3, 2.55, scrMat], [3.4, 2.55, scrMat], [1.2, 1.85, scrMat], [2.3, 1.85, clockMat], [3.4, 1.85, scrMat]].forEach(([x, z, m, l]) => {
+    mon(x, z, 0.98, 0.55, m);
+    if (l) { const s = textSprite(l, '#ffd400', '#14213d', 0.25); s.position.copy(V(x, 9.5, z + 0.36)); sc.add(s); }
+  });
+  const onair = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.36, 0.1), new THREE.MeshBasicMaterial({ color: '#3a0a0a' })); onair.position.copy(V(7, 9.6, 3.36)); sc.add(onair);
+  const ost = textSprite('ON AIR', '#e63946', '#ffffff', 0.3); ost.position.copy(V(7, 9.45, 3.36)); sc.add(ost);
+  // 3 列の机
+  const topPlane = (x, y, w, d, z, tex) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshBasicMaterial({ map: tex })); m.rotation.x = -Math.PI / 2 + 0.18; m.position.copy(V(x, y, z)); sc.add(m); };
+  sc.add(meshOf([rectGeo(7, 7.3, 7.2, 1.1, 0, 0, 0.8), rectGeo(8, 4.8, 6.2, 1.1, 0, 0, 0.8), rectGeo(6, 2.3, 5, 0.9, 0, 0, 0.8)], toon('#262b38')));
+  topPlane(7, 7.3, 7.0, 1.0, 0.83, TEX_SWITCHER); topPlane(8, 4.8, 6.0, 1.0, 0.83, TEX_FADER);
+  sc.add(meshOf([rectGeo(6, 2.3, 1.2, 0.08, 0, 0.8, 0.45), rectGeo(7.6, 2.3, 1.2, 0.08, 0, 0.8, 0.45)], toon('#15171d')));
+  const chairs = [];
+  for (const [x, y] of [[5.4, 6.4], [7, 6.4], [8.6, 6.4], [6.6, 3.9], [9.4, 3.9], [6, 1.5]]) { chairs.push(rectGeo(x, y, 0.55, 0.55, 0, 0, 0.45)); chairs.push(rectGeo(x, y - 0.27, 0.55, 0.08, 0, 0.45, 0.5)); }
+  sc.add(meshOf(chairs, toon('#e63946')));
+  sc.add(staffSprite(kageTexP, 3.6, 5.6, 0, 1.75));          // ディレクター
+  sc.add(staffSprite(kageTex, 9.4, 3.9, 0, 1.35));          // 音声
+  sc.add(staffSprite(kageTexU, 6.0, 1.5, 0, 1.35));         // プロデューサー
+  door(sc, 12.4, 0, '副調の出口');
+  const sp = {
+    key: 'sub', title: '副調整室', scene: sc, W, D: Dp, ceil: 3.25, spawn: { x: 12.0, y: 2.6, yaw: Math.PI * 0.62 },
+    boxes: [[0, 9.3, 14, 10], [3.4, 6.75, 10.6, 7.85], [4.9, 4.25, 11.1, 5.35], [3.5, 1.85, 8.5, 2.75], [3.3, 5.3, 3.9, 5.9], [9.1, 3.6, 9.7, 4.2], [5.7, 1.2, 6.3, 1.8]],
+  };
+  mkWalk(sp);
+  sp.hot = [
+    { x: 12.4, y: 0.9, r: 1.2, label: '副調整室を出る', fn: exitSp },
+    { x: 3.9, y: 6.3, r: 1.5, label: 'ディレクターに話しかける', fn: talkDirector },
+    { x: 7, y: 6.1, r: 1.0, label: 'スイッチャー席に座る', fn: talkDirector },
+    { x: 9.6, y: 3.2, r: 1.2, label: '話しかける', fn: () => say([['音声の影', 'kage', ['つまみは触らないでね。', '……ヘッドホンから声が漏れてる？ 気のせいだよ。', 'いい声は、マイクの近さで決まるんだ。'][Math.floor(Math.random() * 3)]]]) },
+    { x: 6, y: 0.9, r: 1.0, label: '話しかける', fn: () => say([['プロデューサーの影', 'kage_ude', ['台本どおりにいけば、いい番組になる。たぶん。', '数字？ ……聞かないでくれ。'][Math.floor(Math.random() * 2)]]]) },
+    { x: 7, y: 8.4, r: 1.0, label: 'モニターをながめる', fn: () => { S.view = { pos: V(7, 6.6, 1.8), look: V(7, 9.8, 2.0), hidePlayer: true }; } },
+  ];
+  sp.intro = [
+    ['影', 'kage_te', '副調整室……スタジオの「頭脳」だ。'],
+    ['生活者', 'odoroki', 'モニターがいっぱい！ あ、さっきのスタジオが映ってる！'],
+    ['影', 'kage_point', '左の赤い枠が、いま本番に出ている映像。右の緑の枠が、次に出す映像だ。'],
+    ['影', 'kage_ude', 'ディレクターに話しかけてみろ。人手が足りないらしい。'],
+  ];
+  let ck = 0;
+  sp.update = (t, dt) => {
+    ck -= dt; if (ck <= 0) { ck = 0.5; const c = clock.c, d = new Date(); c.fillStyle = '#050505'; c.fillRect(0, 0, 256, 96); c.fillStyle = '#ff3b3b'; c.font = '900 56px "M PLUS 1p"'; c.fillText([d.getHours(), d.getMinutes(), d.getSeconds()].map(v => String(v).padStart(2, '0')).join(':'), 14, 68); clock.t.needsUpdate = true; }
+    if (SP.studio) SP.studio.update(t, dt, true);
+    renderStudioRT([0, 1, 2]);
+    ONAIR.bars = Math.max(0, ONAIR.bars - dt);
+    pgmMat.map = ONAIR.bars > 0 ? TEX_BARS : RTS[ONAIR.cam - 1].texture;
+    const pv = SWG.active && SWG.phase === 'live' && SWG.cues[SWG.i] ? SWG.cues[SWG.i] : (ONAIR.cam % 3) + 1;
+    pvwMat.map = RTS[pv - 1].texture;
+    onair.material.color.set(ONAIR.live ? '#ff2a2a' : '#3a0a0a');
+    if (SWG.active) swUpdate(dt);
+  };
+  return sp;
+}
+
+// ---- 出入り ----
+function enterSp(key) {
+  transition(key === 'studio' ? 'スタジオ' : '副調整室', () => {
+    S.ret = { f: S.f, x: S.x, y: S.y, yaw: S.yaw, dist: S.camDist };
+    if (!SP[key]) SP[key] = key === 'studio' ? buildStudio() : buildSub();
+    if (key === 'sub' && !SP.studio) SP.studio = buildStudio();
+    const sp = SP[key]; S.sp = key; sp.scene.add(player);
+    S.x = sp.spawn.x; S.y = sp.spawn.y; S.yaw = sp.spawn.yaw; S.camYaw = S.yaw + Math.PI; S.camDist = 6; S.zoff = 0; S.view = null;
+    camPos.copy(V(S.x, S.y - 5, 3)); camLook.copy(V(S.x, S.y, 1.2));
+    document.getElementById('bnS').textContent = S.f + '　じっくり見る';
+    document.getElementById('bnT').textContent = sp.title;
+    const b = document.getElementById('banner'); b.classList.add('on'); clearTimeout(bannerT); bannerT = setTimeout(() => b.classList.remove('on'), 1800);
+    if (!sp.seen) { sp.seen = true; setTimeout(() => say(sp.intro), 900); }
+  });
+}
+function exitSp() {
+  transition(S.ret.f, () => {
+    world.add(player); S.sp = null; S.view = null; S.zoff = 0; ONAIR.live = false;
+    S.x = S.ret.x; S.y = S.ret.y; S.yaw = S.ret.yaw; S.camYaw = S.yaw + Math.PI; S.camDist = S.ret.dist || 9;
+    applyFloorVisibility(); S.roomNow = -2; S.spCool = 1.5; S.safeT = 2.5;
+  });
+}
+function exitView() {
+  const v = S.view; S.view = null; if (v && v.onExit) v.onExit();
+  document.getElementById('tv').style.display = 'none'; document.getElementById('vf').style.display = 'none';
+}
+function sitAnchor() {
+  S.x = 12.9; S.y = 13.3; S.zoff = 0.3; S.sit = true; S.yaw = -Math.PI / 2; S.walkT = 0;
+  ONAIR.cam = 2;
+  const c = CAMS[1];
+  S.view = { pos: V(...c.eye), look: V(...c.look), fov: c.fov, tv: true, onExit: () => { S.x = 12.9; S.y = 9.6; S.zoff = 0; S.sit = false; S.yaw = -Math.PI / 2; S.camYaw = -Math.PI / 2; } };
+  document.getElementById('tv').style.display = 'block';
+  setTimeout(() => say([
+    ['生活者', 'odoroki', 'えっ、わたし映ってる！？'],
+    ['影', 'kage_te', 'カメラ2の映像だ。台の両脇の返しのモニターにも同じものが出ている。'],
+    ['生活者', 'niyari', '……こほん。情報棟から、生活者がお伝えします。'],
+    ['影', 'kage_ude', '……誰も見ていないがな。［E］で席を立て。'],
+  ]), 500);
+}
+function lookCam(i) {
+  const c = CAMS[i];
+  S.view = { pos: V(...c.eye), look: V(...c.look), fov: c.fov, vf: `CAM ${i + 1}`, hidePlayer: true };
+  document.getElementById('vf').style.display = 'block'; document.getElementById('vfT').textContent = `CAM ${i + 1}`;
+}
+
+// ---- スイッチングのミニゲーム ----
+function talkDirector() {
+  const again = S.swBest !== undefined;
+  say(again ? [['ディレクターの影', 'kage_point', 'もう一回いくか？ 本番は待ってくれないぞ！']] : [
+    ['ディレクターの影', 'kage_point', 'ちょうどいい、手伝ってくれ！ スイッチャーが休憩に行っちまった。'],
+    ['生活者', 'kyoton', 'えっ、わたし？'],
+    ['ディレクターの影', 'kage_point', '私が「カメラ2！」と言ったら、2 を押す。それだけだ。1 から 3 まで、キーボードの数字か画面のボタンだ。'],
+    ['生活者', 'komari', 'え、えっ……！'],
+    ['ディレクターの影', 'kage_ude', '本番、いくぞ！'],
+  ], startSwitchGame);
+}
+function startSwitchGame() {
+  S.x = 7; S.y = 6.4; S.yaw = Math.PI / 2;
+  S.view = { pos: V(7, 4.6, 2.05), look: V(7, 9.8, 1.75), hidePlayer: true, fov: 56 };
+  const cues = []; let prev = ONAIR.cam = 2;
+  for (let k = 0; k < 8; k++) { let n; do { n = 1 + Math.floor(Math.random() * 3); } while (n === prev); cues.push(n); prev = n; }
+  SWG = { active: true, phase: 'count', t: 0, cues, i: -1, score: 0, answered: false };
+  document.getElementById('cue').style.display = 'block'; document.getElementById('swbtns').style.display = 'flex';
+}
+function cueText(main, sub = '', col = '#ffd400') {
+  const a = document.getElementById('cueA'); a.textContent = main; a.style.color = col;
+  document.getElementById('cueB').textContent = sub;
+  const e = document.getElementById('cue'); e.classList.remove('pop'); void e.offsetWidth; e.classList.add('pop');
+}
+function swUpdate(dt) {
+  if (paused) return;
+  const G_ = SWG; G_.t += dt;
+  const bar = document.getElementById('cueBar');
+  if (G_.phase === 'count') {
+    const n = 5 - Math.floor(G_.t);
+    if (n !== G_.lastN) { G_.lastN = n; if (n > 0) { cueText(String(n), '本番まで'); blip(880, 0.1, 'sine', 0.08); } }
+    bar.style.width = '0';
+    if (G_.t >= 5) { G_.phase = 'live'; ONAIR.live = true; G_.t = 0; G_.i = 0; G_.answered = false; cueText('ON AIR', '本番スタート！', '#e63946'); jingle([523, 784], 0.08); G_.t = -0.9; }
+    return;
+  }
+  if (G_.phase === 'live') {
+    if (G_.t < 0) return;
+    const cue = G_.cues[G_.i];
+    if (!G_.shown) { G_.shown = true; cueText(`カメラ${cue}！`, `${G_.i + 1} / ${G_.cues.length}`); blip(660, 0.06); }
+    const lim = Math.max(1.2, 2.0 - G_.i * 0.1);
+    bar.style.width = G_.answered ? '0' : `${Math.max(0, 1 - G_.t / lim) * 100}%`;
+    if (!G_.answered && G_.t > lim) { G_.answered = true; G_.t = lim; cueText('おそい！', '放送事故…', '#e63946'); ONAIR.bars = 0.6; blip(140, 0.25, 'sawtooth', 0.06); }
+    if (G_.answered && (G_.t - (G_.ansT ?? G_.t)) > 0.55) {
+      G_.i++; G_.t = 0; G_.answered = false; G_.shown = false; G_.ansT = undefined;
+      if (G_.i >= G_.cues.length) { G_.phase = 'end'; G_.t = 0; cueText('おつかれ！', `${G_.score} / ${G_.cues.length}`, '#ffd400'); jingle([523, 659, 784, 1046], 0.09); }
+    }
+    if (G_.answered && G_.ansT === undefined) G_.ansT = G_.t;
+    return;
+  }
+  if (G_.phase === 'end' && G_.t > 1.6) finishSwitchGame();
+}
+function swPress(n) {
+  const G_ = SWG; if (!G_.active || G_.phase !== 'live' || G_.answered || G_.t < 0) return;
+  G_.answered = true; G_.ansT = G_.t;
+  ONAIR.cam = n;
+  if (n === G_.cues[G_.i]) { G_.score++; cueText('GOOD!', `カメラ${n}`, '#3cff8a'); blip(1046, 0.08, 'triangle', 0.07); }
+  else { cueText('ちがう！', `カメラ${n} が出ちゃった`, '#e63946'); ONAIR.bars = 0.4; blip(160, 0.2, 'sawtooth', 0.06); }
+}
+function finishSwitchGame() {
+  const sc = SWG.score, n = SWG.cues.length;
+  SWG = { active: false }; ONAIR.live = false;
+  document.getElementById('cue').style.display = 'none'; document.getElementById('swbtns').style.display = 'none';
+  S.swBest = Math.max(S.swBest ?? 0, sc);
+  S.view = null; S.x = 7; S.y = 5.9; S.yaw = -Math.PI / 2; S.camYaw = Math.PI / 2;
+  const rank = sc === n ? ['神スイッチャー', 'kage_point', '完璧だ……！ うちに来ないか？'] : sc >= 6 ? ['一人前', 'kage_te', 'なかなかやるな。'] : sc >= 3 ? ['見習い', 'kage_ude', 'まあ、最初はそんなもんだ。'] : ['放送事故', 'kage_ude', '……始末書だな。'];
+  say([
+    ['ディレクターの影', rank[1], `${sc} / ${n}。判定は「${rank[0]}」。${rank[2]}`],
+    ['生活者', sc >= 6 ? 'banzai' : 'gaan', sc >= 6 ? 'やった！ 意外と向いてるかも！' : '手が追いつかない〜！'],
+  ]);
+}
+
+// ============ BGM（共通素材の mp3） ============
+const BGM = { on: true, vol: 0.42, els: {}, cur: null };
+for (const k of ['outside', 'inside', 'special', 'battle', 'boss_intro', 'boss', 'clear']) {
+  const a = new Audio(`assets/bgm/${k}.mp3`); a.loop = k !== 'boss_intro'; a.preload = 'auto'; a.volume = 0; BGM.els[k] = a;
+}
+BGM.els.boss_intro.addEventListener('ended', () => { if (S.battle) S.battle.introMusic = false; });
+function bgmWant() {
+  if (!started) return null;
+  if (S.battle) return S.battle.boss ? (S.battle.introMusic ? 'boss_intro' : 'boss') : 'battle';
+  if (document.getElementById('result').style.display === 'flex' || S.clearMusic) return 'clear';
+  if (S.sp) return 'special';
+  return S.outdoors ? 'outside' : 'inside';
+}
+function bgmTick(dt) {
+  const want = BGM.on && !document.hidden ? bgmWant() : null;
+  if (want !== BGM.cur) {
+    if (want) { const a = BGM.els[want]; if (['battle', 'boss', 'boss_intro', 'clear'].includes(want)) a.currentTime = 0; a.play().catch(() => {}); }
+    BGM.cur = want;
+  }
+  for (const k in BGM.els) {
+    const a = BGM.els[k]; const tgt = k === want ? (paused ? BGM.vol * 0.35 : BGM.vol) : 0;
+    a.volume = Math.max(0, Math.min(1, a.volume + Math.sign(tgt - a.volume) * Math.min(Math.abs(tgt - a.volume), dt * 1.2)));
+    if (k !== want && a.volume <= 0.001 && !a.paused) a.pause();
+    if (k === want && a.paused && BGM.on) a.play().catch(() => {});
+  }
+}
+
+// ============ 生活者の強さ ============
+const P = { lv: 1, exp: 0, hp: 100, sp: 30, items: { ame: 3, drink: 1 }, wins: 0 };
+const pMaxHP = () => 80 + P.lv * 20, pMaxSP = () => 24 + P.lv * 6, pAtk = () => 8 + P.lv * 4, expNext = () => P.lv * (P.lv + 1) / 2 * 25;
+P.hp = pMaxHP(); P.sp = pMaxSP();
+function drawStatus() {
+  document.getElementById('stLv').textContent = P.lv;
+  document.getElementById('stHP').textContent = `${Math.max(0, Math.round(P.hp))}/${pMaxHP()}`;
+  document.getElementById('stSP').textContent = `${Math.round(P.sp)}/${pMaxSP()}`;
+}
+function gainExp(n) {
+  P.exp += n; const ups = [];
+  while (P.exp >= expNext()) { P.lv++; P.hp = pMaxHP(); P.sp = pMaxSP(); ups.push(P.lv); }
+  drawStatus(); return ups;
+}
+const ATTR = { tsukkomi: 'ツッコミ', seiron: '正論', shouko: '証拠', kakusan: '拡散', all: '全部' };
+const SKILLS = [
+  { name: '契約しません！', attr: 'seiron', sp: 4, power: 2.0, lv: 1, desc: '正論で押し返す' },
+  { name: 'その根拠は？', attr: 'shouko', sp: 5, power: 2.0, lv: 1, desc: '資料を突きつける' },
+  { name: 'ネットで拡散', attr: 'kakusan', sp: 6, power: 2.1, lv: 2, desc: 'SNS で広める' },
+  { name: 'お茶でひと息', heal: 0.45, sp: 6, lv: 1, desc: '体力を回復' },
+  { name: '解約届をたたきつける', attr: 'seiron', sp: 10, power: 3.2, lv: 4, desc: '強い正論' },
+  { name: 'スクランブル化を要求！', attr: 'all', sp: 14, power: 3.0, lv: 6, desc: 'どんな相手にも弱点' },
+];
+const ITEMS = { ame: { name: 'のど飴', desc: '体力 +60', use: () => { P.hp = Math.min(pMaxHP(), P.hp + 60); } }, drink: { name: '栄養ドリンク', desc: '気力 +25', use: () => { P.sp = Math.min(pMaxSP(), P.sp + 25); } } };
+
+// ============ 敵 ============
+const EN = {
+  shukinin: { name: '集金人', img: 'enemy/shukinin', atkImg: 'enemy/shukinin_atk', downImg: 'enemy/shukinin_down', hp: 46, atk: 9, exp: 14, weak: 'seiron', resist: 'kakusan', h: 1.85,
+    taunt: 'テレビ、ありますよね？', moves: [['「受信料のお支払いを、お願いしまーす！」', 1.0], ['玄関に足をはさんで居座った！', 1.3], ['契約書とペンを差し出してきた……（気力が減った）', 0.4, 'sp']] },
+  houmon: { name: '訪問員の影', img: 'enemy/houmon', hp: 40, atk: 8, exp: 12, weak: 'shouko', resist: 'seiron', h: 1.8,
+    taunt: '……ご在宅ですよねー？', moves: [['「ちょっとだけ、お話よろしいですか」', 1.0], ['タブレットを突きつけてきた！', 1.2], ['インターホンを連打した！', 1.1]] },
+  kouhou: { name: '広報の職員', img: 'enemy/kouhou', downImg: 'enemy/kouhou_down', hp: 52, atk: 10, exp: 16, weak: 'shouko', resist: 'seiron', h: 1.7,
+    taunt: 'いい番組、たくさんありますよ！', moves: [['「みなさまの、公共放送です！」', 1.0], ['番組の宣伝を流しつづけた！', 1.2], ['ポスターを貼りまくった！', 1.1]] },
+  kisha: { name: '職員の影', img: 'kage', hp: 44, atk: 9, exp: 13, weak: 'kakusan', resist: null, h: 1.75,
+    taunt: '関係者以外は立入禁止だ！', moves: [['「締め切りまであと3分なんだ！」', 1.1], ['原稿の束を投げつけてきた！', 1.0], ['「あなた、どこの部署の人？」と詰め寄った', 0.9]] },
+  kogaisha: { name: '子会社の影', img: 'enemy/kogaisha', hp: 64, atk: 11, exp: 20, weak: 'kakusan', resist: 'shouko', h: 1.8, minF: 4,
+    taunt: 'ヒヒヒ……', moves: [['ニヤニヤしながら近づいてくる……', 1.0], ['「その仕事、ぜんぶ、うちで受けます」', 1.25], ['身内でお茶を回した（体力が回復）', 0, 'heal']] },
+  amakudari: { name: '天下りの影', img: 'enemy/amakudari', hp: 78, atk: 12, exp: 26, weak: 'kakusan', resist: 'seiron', h: 2.0, minF: 6,
+    taunt: '……ここは、わしの指定席だ。', moves: [['傘をさして、上から降りてきた！', 1.3], ['「次の席は、もう決まってるんだ」', 1.1], ['ふかふかの椅子に深く座った（守りが上がる）', 0, 'guard']] },
+  kaicho: { name: '会長', img: 'enemy/kaicho', boss: true, hp: 1000, atk: 19, exp: 0, weak: 'shouko', resist: 'seiron', h: 2.6,
+    taunt: '受信料のことなら、私がじっくり説明しよう。',
+    moves: [['「受信料は、みなさまに支えられて……」', 1.0], ['「その件は、検討してまいります」（守りが上がる）', 0, 'guard'], ['「ネットも、受信料の対象です」（気力が減った）', 0.7, 'sp'], ['長い答弁が始まった……', 1.2]],
+    moves2: [['「職員を呼びなさい！」 影がなだれこむ！', 1.4], ['「スマホも、パソコンも……」', 1.25], ['「答弁は、ひかえさせていただきます」（守りが上がる）', 0, 'guard'], ['書類の山を積み上げた！', 1.5]] },
+};
+const ENTEX = {};
+const texOf = k => { if (!ENTEX[k]) { const t = new THREE.TextureLoader().load(`assets/${k}.png`, t => { t.userData.ok = true; }); t.colorSpace = THREE.SRGBColorSpace; ENTEX[k] = t; } return ENTEX[k]; };
+const enemyGrp = new THREE.Group(); world.add(enemyGrp);
+const ENEMIES = [];
+const RING_MAT = new THREE.MeshBasicMaterial({ color: '#b5179e', transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide });
+function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function reachMask(fn, seeds) {
+  const f = FL[fn], N = GW * GH, m = new Uint8Array(N), q = new Int32Array(N); let h = 0, t = 0;
+  for (const [x, y] of seeds) { const k = cellIdx(x, y); if (k >= 0 && f.walkMask[k] && !m[k]) { m[k] = 1; q[t++] = k; } }
+  while (h < t) {
+    const k = q[h++], i = (k / GW) | 0, j = k - i * GW;
+    if (j > 0 && !m[k - 1] && f.walkMask[k - 1]) { m[k - 1] = 1; q[t++] = k - 1; }
+    if (j < GW - 1 && !m[k + 1] && f.walkMask[k + 1]) { m[k + 1] = 1; q[t++] = k + 1; }
+    if (i > 0 && !m[k - GW] && f.walkMask[k - GW]) { m[k - GW] = 1; q[t++] = k - GW; }
+    if (i < GH - 1 && !m[k + GW] && f.walkMask[k + GW]) { m[k + GW] = 1; q[t++] = k + GW; }
+  }
+  return m;
+}
+const cellXY = k => { const i = (k / GW) | 0, j = k - i * GW; return [G.x0 + (j + 0.5) * RES, G.y0 + (i + 0.5) * RES]; };
+function spawnFloor(fn) {
+  if (FL[fn].spawned) return; FL[fn].spawned = true;
+  const R = rng(1234 + FL[fn].idx * 97);
+  const arr = FL[fn].arrivals.map(a => [a.x, a.y]);
+  const inside = reachMask(fn, arr);
+  const plan = [];   // [count, outdoors]
+  if (fn === '3F') { plan.push([4, false]); plan.push([3, true]); }
+  else if (fn === D.goal.f) plan.push([2, false]);
+  else plan.push([5, false]);
+  for (const [count, out] of plan) {
+    const mask = out ? reachMask(fn, D.entrances.map(e => e.out).concat([[D.start.x, D.start.y]])) : inside;
+    const [bx0, by0, bx1, by1] = D.bbox, rm = FL[fn].roomMask;
+    const cand = []; for (let k = 0; k < mask.length; k += 3) {
+      if (!mask[k]) continue;
+      if (fn === '3F') { const [x, y] = cellXY(k); if (out ? (rm[k] || x < bx0 - 25 || x > bx1 + 25 || y < by0 - 25 || y > by1 + 25) : !rm[k]) continue; }
+      cand.push(k);
+    }
+    let made = 0, tries = 0;
+    while (made < count && tries++ < 800 && cand.length) {
+      const [x, y] = cellXY(cand[Math.floor(R() * cand.length)]);
+      const far = (px, py, d) => (px - x) ** 2 + (py - y) ** 2 > d * d;
+      if (!arr.every(([ax, ay]) => far(ax, ay, 11))) continue;
+      if (!D.memos.filter(m => m.f === fn).every(m => far(m.x, m.y, 6))) continue;
+      if (fn === '3F' && !D.entrances.every(e => far(e.out[0], e.out[1], 9) && far(e.inn[0], e.inn[1], 9))) continue;
+      if (fn === D.goal.f && !far(D.goal.x, D.goal.y, 10)) continue;
+      if (!ENEMIES.filter(e => e.f === fn).every(e => far(e.x, e.y, 7))) continue;
+      let type;
+      if (out) type = R() < 0.65 ? 'shukinin' : 'houmon';
+      else {
+        const pool = ['shukinin', 'shukinin', 'houmon', 'kouhou', 'kisha'];
+        if (FL[fn].idx >= 4) pool.push('kogaisha', 'kogaisha'); if (FL[fn].idx >= 6) pool.push('amakudari', 'amakudari');
+        type = pool[Math.floor(R() * pool.length)];
+      }
+      makeEnemy(fn, x, y, type, out); made++;
+    }
+  }
+}
+function makeEnemy(fn, x, y, type, out) {
+  const T = EN[type]; const g = new THREE.Group();
+  const tex = texOf(T.img);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, alphaTest: 0.3 }));
+  sp.scale.set(T.h * 0.45, T.h, 1); sp.position.y = T.h / 2; g.add(sp);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.45, 0.62, 28), RING_MAT); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03; g.add(ring);
+  const ex = textSprite('！', '#e63946', '#ffffff', 0.9); ex.position.y = T.h + 0.55; ex.visible = false; g.add(ex);
+  g.position.copy(V(x, y, FL[fn].z)); g.visible = false; enemyGrp.add(g);
+  ENEMIES.push({ f: fn, x, y, hx: x, hy: y, type, out, g, sp, ring, ex, alive: true, chase: false, stun: 0, tx: x, ty: y, wt: 0 });
+}
+function enemiesVisible() {
+  for (const e of ENEMIES) e.g.visible = e.alive && e.f === S.f && e.out === !!S.outdoors && !S.sp;
+}
+function placeBoss() {
+  if (!bossSprite || !goalObj.visible) return;
+  const en = bossSprite.userData.endai; en.visible = bossSprite.visible;
+  const gx = D.goal.x, gy = D.goal.y, cx = camera.position.x, cy = -camera.position.z;
+  const L = Math.hypot(cx - gx, cy - gy) || 1;
+  en.position.x = (cx - gx) / L * 0.45; en.position.z = -(cy - gy) / L * 0.45;
+  const im = en.material.map.image; if (im) en.scale.x = 1.3 * im.width / im.height;
+}
+function canEnemyAct() { return started && !paused && !S.busy && !S.battle && !S.sp && !menu && !mapOpen && !S.view && document.getElementById('result').style.display !== 'flex'; }
+function updateEnemies(dt, t) {
+  enemiesVisible(); placeBoss();
+  const act = canEnemyAct(); if (S.safeT > 0 && act) S.safeT -= dt;
+  for (const e of ENEMIES) {
+    if (!e.g.visible) continue;
+    if (!e.fixed && e.sp.material.map.image) { const im = e.sp.material.map.image; e.sp.scale.x = EN[e.type].h * im.width / im.height; e.fixed = true; }
+    e.ring.scale.setScalar(1 + Math.sin(t * 4 + e.x) * 0.12);
+    e.sp.material.opacity = e.stun > 0 ? 0.45 : 1;
+    if (!act) continue;
+    if (e.stun > 0) { e.stun -= dt; e.chase = false; e.ex.visible = false; continue; }
+    const dx = S.x - e.x, dy = S.y - e.y, d = Math.hypot(dx, dy);
+    if (S.safeT > 0) e.chase = false;
+    else if (!e.chase && d < 7) { e.chase = true; blip(220, 0.12, 'sawtooth', 0.05); }
+    else if (e.chase && d > 13) e.chase = false;
+    e.ex.visible = e.chase;
+    let mx = 0, my = 0, spd = 0;
+    if (e.chase) { mx = dx / d; my = dy / d; spd = 3.1; }
+    else {
+      e.wt -= dt;
+      if (e.wt <= 0) { e.wt = 1.5 + Math.random() * 2.5; const a = Math.random() * 6.28, r = Math.random() * 4; e.tx = e.hx + Math.cos(a) * r; e.ty = e.hy + Math.sin(a) * r; }
+      const ex = e.tx - e.x, ey = e.ty - e.y, el = Math.hypot(ex, ey); if (el > 0.2) { mx = ex / el; my = ey / el; spd = 1.1; }
+    }
+    if (spd) {
+      const st = spd * dt, nx = e.x + mx * st, ny = e.y + my * st;
+      if (walkable(e.f, nx, ny)) { e.x = nx; e.y = ny; } else if (walkable(e.f, nx, e.y)) e.x = nx; else if (walkable(e.f, e.x, ny)) e.y = ny; else e.wt = 0;
+    }
+    e.g.position.copy(V(e.x, e.y, FL[e.f].z + Math.abs(Math.sin(t * (e.chase ? 9 : 4) + e.hx)) * 0.06));
+    if (d < 0.9 && S.safeT <= 0) { startBattle(e.type, { mapEn: e }); break; }
+  }
+}
+
+// ============ 戦いの画面 ============
+const bEl = id => document.getElementById(id);
+const wait = ms => new Promise(r => setTimeout(r, ms));
+let B = null;
+function startBattle(type, opt = {}) {
+  const T = EN[type]; const sc = T.boss ? 1 : 1 + 0.07 * (FL[S.f] ? FL[S.f].idx : 0);
+  B = S.battle = { type, T, boss: !!T.boss, mapEn: opt.mapEn || null, onWin: opt.onWin, onLose: opt.onLose, hp: Math.round(T.hp * sc), atk: T.atk * sc, guard: false, pguard: false, phase: 1, menu: 'main', sel: 0, extra: false, wait: true, introMusic: !!T.boss };
+  B.maxhp = B.hp;
+  near = null; document.getElementById('prompt').style.display = 'none';
+  S.known = S.known || {};
+  const el = bEl('battle'); el.className = T.boss ? 'boss' : ''; el.style.display = 'block';
+  bEl('bEnImg').src = `assets/${T.img}.png`; bEl('bEnImg').className = 'in';
+  bEl('bEnName').textContent = T.name; bEl('bPor').src = 'assets/p_odoroki.png';
+  bEl('bCmd').innerHTML = ''; drawBattle();
+  blip(160, 0.3, 'sawtooth', 0.07); setTimeout(() => blip(120, 0.35, 'sawtooth', 0.07), 120);
+  (async () => {
+    if (T.boss) { bEl('bVs').classList.add('on'); await wait(2400); bEl('bVs').classList.remove('on'); }
+    await msg(T.boss ? `${T.name}が立ちはだかった！` : `${T.name}が襲いかかってきた！`, 900);
+    await msg(`「${T.taunt}」`, 1100);
+    playerTurn();
+  })();
+}
+function drawBattle() {
+  if (!B) return;
+  bEl('bEnHp').style.width = `${Math.max(0, B.hp / B.maxhp) * 100}%`;
+  const k = S.known[B.type] || {};
+  bEl('bEnWeak').textContent = [k.weak ? `弱点：${ATTR[B.T.weak]}` : '弱点：？', k.resist ? `効きにくい：${ATTR[B.T.resist]}` : ''].filter(Boolean).join('　');
+  bEl('bLv').textContent = P.lv;
+  bEl('bHpT').textContent = `${Math.max(0, Math.round(P.hp))} / ${pMaxHP()}`; bEl('bHp').style.width = `${Math.max(0, P.hp / pMaxHP()) * 100}%`;
+  bEl('bSpT').textContent = `${Math.round(P.sp)} / ${pMaxSP()}`; bEl('bSp').style.width = `${Math.max(0, P.sp / pMaxSP()) * 100}%`;
+  drawStatus();
+}
+async function msg(text, ms = 850) { bEl('bMsg').textContent = text; bEl('bMsg').classList.remove('pop'); void bEl('bMsg').offsetWidth; bEl('bMsg').classList.add('pop'); await wait(ms); }
+function cmdList() {
+  if (B.menu === 'main') return [
+    { label: 'ツッコむ', sub: 'ふつうの言い返し', fn: () => doAct({ name: 'ツッコミ', attr: 'tsukkomi', power: 1.2, sp: 0 }) },
+    { label: 'わざ', sub: '気力を使う', fn: () => { B.menu = 'skill'; B.sel = 0; renderCmds(); } },
+    { label: 'もちもの', sub: '飴・ドリンク', fn: () => { B.menu = 'item'; B.sel = 0; renderCmds(); } },
+    { label: '居留守', sub: '受ける言葉が弱まる', fn: () => doGuard() },
+    { label: 'にげる', sub: B.boss ? 'ここでは逃げられない' : '', fn: () => doFlee(), off: B.boss },
+  ];
+  if (B.menu === 'skill') return [...SKILLS.filter(s => s.lv <= P.lv).map(s => ({ label: s.name, sub: `気力 ${s.sp}・${s.heal ? '回復' : ATTR[s.attr]}`, off: P.sp < s.sp, fn: () => s.heal ? doHeal(s) : doAct(s) })), { label: 'もどる', back: true, fn: () => { B.menu = 'main'; B.sel = 1; renderCmds(); } }];
+  return [...Object.keys(ITEMS).map(k => ({ label: `${ITEMS[k].name} ×${P.items[k] || 0}`, sub: ITEMS[k].desc, off: !(P.items[k] > 0), fn: () => doItem(k) })), { label: 'もどる', back: true, fn: () => { B.menu = 'main'; B.sel = 2; renderCmds(); } }];
+}
+function renderCmds() {
+  const box = bEl('bCmd'); box.innerHTML = '';
+  if (!B || B.wait) return;
+  const L = cmdList(); if (B.sel >= L.length) B.sel = 0;
+  L.forEach((c, i) => {
+    const d = document.createElement('div'); d.className = 'c' + (i === B.sel ? ' sel' : '') + (c.off ? ' off' : '') + (c.back ? ' back' : '');
+    d.innerHTML = `<span>${c.label}<small>${c.sub || ''}</small></span>`;
+    d.onpointerdown = e => { e.stopPropagation(); if (!B || B.wait) return; B.sel = i; if (!c.off) { blip(880, 0.05); c.fn(); } else blip(150, 0.08); };
+    box.appendChild(d);
+  });
+}
+function battleKey(e) {
+  if (!B || B.wait) return;
+  const L = cmdList();
+  if (['ArrowUp', 'KeyW'].includes(e.code)) { B.sel = (B.sel + L.length - 1) % L.length; blip(660, 0.03); renderCmds(); }
+  else if (['ArrowDown', 'KeyS'].includes(e.code)) { B.sel = (B.sel + 1) % L.length; blip(660, 0.03); renderCmds(); }
+  else if (['Enter', 'Space', 'KeyE'].includes(e.code)) { const c = L[B.sel]; if (c && !c.off) { blip(880, 0.05); c.fn(); } else blip(150, 0.08); }
+  else if (['Escape', 'Backspace', 'KeyQ'].includes(e.code) && B.menu !== 'main') { B.menu = 'main'; B.sel = 0; renderCmds(); }
+}
+function playerTurn() { if (!B) return; B.wait = false; B.menu = 'main'; B.sel = Math.min(B.sel, 4); bEl('bPor').src = 'assets/p_point.png'; msg('どうする？', 0); renderCmds(); }
+function lock() { B.wait = true; renderCmds(); }
+function popDmg(n, tgt, col) {
+  const d = document.createElement('div'); d.className = 'dmg'; d.textContent = n; d.style.color = col || '#fff';
+  bEl(tgt).appendChild(d); setTimeout(() => d.remove(), 1000);
+}
+function shake(id) { const e = bEl(id); e.classList.remove('hit'); void e.offsetWidth; e.classList.add('hit'); }
+async function doAct(s) {
+  lock(); P.sp -= s.sp || 0; drawBattle();
+  bEl('bPor').src = 'assets/p_point.png';
+  await msg(`生活者の「${s.name}」！`, 650);
+  const k = (S.known[B.type] = S.known[B.type] || {});
+  const weak = s.attr === 'all' || s.attr === B.T.weak, resist = s.attr !== 'all' && s.attr === B.T.resist;
+  let dmg = pAtk() * s.power * (0.9 + Math.random() * 0.2) * (weak ? 1.6 : resist ? 0.5 : 1) * (B.guard ? 0.5 : 1);
+  dmg = Math.max(1, Math.round(dmg)); B.hp -= dmg; B.guard = false;
+  shake('bEn'); popDmg(dmg, 'bEn', weak ? '#ffd400' : '#fff'); blip(weak ? 1200 : 700, 0.08, 'square', 0.07);
+  if (weak) { k.weak = true; drawBattle(); await msg('弱点を突いた！', 700); }
+  else if (resist) { k.resist = true; drawBattle(); await msg('……あまり効いていない。', 700); }
+  else drawBattle();
+  if (B.hp <= 0) return win();
+  if (B.boss && B.phase === 1 && B.hp < B.maxhp * 0.5) await bossPhase2();
+  if (weak && !B.extra) { B.extra = true; await msg('相手がたじろいだ！ もう一度動ける！', 800); return playerTurn(); }
+  enemyTurn();
+}
+async function doHeal(s) { lock(); P.sp -= s.sp; const v = Math.round(pMaxHP() * s.heal); P.hp = Math.min(pMaxHP(), P.hp + v); bEl('bPor').src = 'assets/p_smile.png'; popDmg('+' + v, 'bMe', '#3cff8a'); drawBattle(); jingle([659, 880], 0.06); await msg(`お茶でひと息……体力が ${v} 戻った。`, 900); enemyTurn(); }
+async function doItem(key) { lock(); P.items[key]--; ITEMS[key].use(); drawBattle(); bEl('bPor').src = 'assets/p_smile.png'; jingle([659, 880], 0.06); await msg(`${ITEMS[key].name}を使った。${ITEMS[key].desc}`, 900); enemyTurn(); }
+async function doGuard() { lock(); B.pguard = true; P.sp = Math.min(pMaxSP(), P.sp + 3); drawBattle(); bEl('bPor').src = 'assets/p_udegumi.png'; await msg('居留守を使った……（受ける言葉が弱まる・気力 +3）', 900); enemyTurn(); }
+async function doFlee() {
+  if (B.boss) return; lock();
+  await msg('生活者は逃げ出した……', 600);
+  if (Math.random() < 0.75) { await msg('うまく逃げきった！', 600); return endBattle('flee'); }
+  await msg('回りこまれた！', 700); enemyTurn();
+}
+async function enemyTurn() {
+  if (!B) return; B.extra = false;
+  const L = B.phase === 2 ? B.T.moves2 : B.T.moves;
+  const [text, pw, kind] = L[Math.floor(Math.random() * L.length)];
+  if (B.T.atkImg) bEl('bEnImg').src = `assets/${B.T.atkImg}.png`;
+  bEl('bEnImg').className = 'atk';
+  await msg(`${B.T.name}：${text}`, 900);
+  if (kind === 'guard') { B.guard = true; }
+  else if (kind === 'heal') { const v = Math.round(B.maxhp * 0.2); B.hp = Math.min(B.maxhp, B.hp + v); popDmg('+' + v, 'bEn', '#3cff8a'); drawBattle(); }
+  if (pw > 0) {
+    let dmg = B.atk * pw * (B.phase === 2 ? 1.25 : 1) * (0.85 + Math.random() * 0.3) * (B.pguard ? 0.4 : 1);
+    dmg = Math.max(1, Math.round(dmg)); P.hp -= dmg;
+    shake('bMe'); bEl('bFlash').classList.remove('on'); void bEl('bFlash').offsetWidth; bEl('bFlash').classList.add('on');
+    popDmg(dmg, 'bMe', '#ff6b6b'); blip(130, 0.15, 'sawtooth', 0.07); bEl('bPor').src = 'assets/p_gaan.png';
+    if (kind === 'sp') P.sp = Math.max(0, P.sp - 8);
+    drawBattle(); await wait(650);
+  }
+  B.pguard = false;
+  bEl('bEnImg').src = `assets/${B.phase === 2 && B.T.boss ? 'enemy/kaicho_aseri' : B.T.img}.png`; bEl('bEnImg').className = '';
+  if (P.hp <= 0) return lose();
+  playerTurn();
+}
+async function bossPhase2() {
+  B.phase = 2; bEl('bEnImg').src = 'assets/enemy/kaicho_aseri.png'; shake('bEn');
+  await msg('会長：「……ほう。なかなか、手ごわいね」', 1200);
+  await msg('影：「顔色が変わったぞ。今度は数字の資料より、ネットで広めるほうが効く！」', 1600);
+  B.T = Object.assign({}, B.T, { weak: 'kakusan', resist: 'shouko' });
+  S.known[B.type] = {};
+  drawBattle();
+}
+async function win() {
+  lock(); const T = B.T;
+  bEl('bEnImg').src = `assets/${T.boss ? 'enemy/kaicho_komari' : (T.downImg || T.img)}.png`; bEl('bEnImg').className = 'down';
+  bEl('bPor').src = 'assets/p_banzai.png'; jingle([523, 659, 784, 1046], 0.08);
+  await msg(T.boss ? '会長を言い負かした！' : `${T.name}を言い負かした！`, 1000);
+  if (!T.boss) {
+    const ex = Math.round(T.exp * (1 + 0.07 * (FL[S.f] ? FL[S.f].idx : 0)));
+    const ups = gainExp(ex); P.wins++;
+    await msg(`経験 +${ex}`, 700);
+    for (const lv of ups) { jingle([784, 988, 1175], 0.07); await msg(`レベルが ${lv} に上がった！ 体力と気力が満タンに`, 1000); const nw = SKILLS.find(s => s.lv === lv); if (nw) await msg(`わざ「${nw.name}」を覚えた！`, 1000); }
+    if (Math.random() < 0.3) { const k = Math.random() < 0.6 ? 'ame' : 'drink'; P.items[k]++; await msg(`${ITEMS[k].name}を手に入れた！`, 800); }
+  }
+  endBattle('win');
+}
+async function lose() {
+  lock(); bEl('bPor').src = 'assets/p_gaan.png';
+  await msg('生活者は言いくるめられてしまった……', 1300);
+  endBattle('lose');
+}
+function endBattle(res) {
+  const b = B; bEl('battle').style.display = 'none'; B = S.battle = null; drawStatus();
+  S.safeT = 2.5;
+  if (res === 'win' && b.mapEn) { b.mapEn.alive = false; b.mapEn.g.visible = false; }
+  if (res === 'flee' && b.mapEn) b.mapEn.stun = 5;
+  if (res === 'win' && b.onWin) return b.onWin();
+  if (res === 'lose') {
+    P.hp = pMaxHP(); P.sp = pMaxSP(); drawStatus();
+    if (b.mapEn) b.mapEn.stun = 6;
+    if (b.onLose) return b.onLose();
+    transition(S.f, () => {
+      if (S.outdoors) { S.x = D.start.x; S.y = D.start.y; }
+      else { let best = null; for (const a of FL[S.f].arrivals) { const d = Math.hypot(a.x - S.x, a.y - S.y); if (!best || d < best.d) best = { a, d }; } if (best) { S.x = best.a.x; S.y = best.a.y; } }
+      S.roomNow = -2; S.safeT = 3;
+      setTimeout(() => say([['影', 'kage_ude', '……無理はするな。体力は戻しておいた。逃げるのも手だぞ。']]), 900);
+    });
+  }
+}
+
+// ============ 屋上の会長 ============
+let bossSprite = null;
+if (goalObj) {
+  const t = texOf('enemy/kaicho');
+  bossSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, alphaTest: 0.3 }));
+  bossSprite.scale.set(2.4 * 415 / 900, 2.4, 1); bossSprite.position.y = 1.55; goalObj.add(bossSprite);
+  const et = texOf('enemy/endai');
+  bossSprite.userData.endai = new THREE.Sprite(new THREE.SpriteMaterial({ map: et, transparent: true, alphaTest: 0.3 }));
+  bossSprite.userData.endai.scale.set(1.5, 1.3, 1); bossSprite.userData.endai.position.y = 0.65; goalObj.add(bossSprite.userData.endai);
+}
+function bossOrEnding() {
+  if (S.bossBeaten) return ending();
+  S.endShown = true;
+  say([
+    ['会長', 'enemy/kaicho', 'ようこそ、情報棟の屋上へ。……取材メモを集めて回っていたのは、君かね？'],
+    ['生活者', 'odoroki', 'か、会長！？ なんで屋上に……'],
+    ['会長', 'enemy/kaicho_reiketsu', '受信料のことなら、私がじっくり説明しよう。……君が納得するまでね。'],
+    ['影', 'kage_point', '来るぞ。言いくるめられるな。正論と証拠で押し返せ！'],
+  ], () => startBattle('kaicho', {
+    onWin: () => {
+      S.bossBeaten = true; if (bossSprite) { bossSprite.visible = false; bossSprite.userData.endai.visible = false; }
+      say([
+        ['会長', 'enemy/kaicho_komari', '……本日は、このへんで。'],
+        ['生活者', 'banzai', '言い負かしちゃった……！'],
+        ['影', 'kage_te', '……たいしたもんだ。'],
+      ], () => ending());
+    },
+    onLose: () => {
+      S.endShown = false;
+      transition('11F', () => { const a = FL[S.f].arrivals[0]; if (a) { S.x = a.x; S.y = a.y; } S.roomNow = -2; S.safeT = 3; setTimeout(() => say([['影', 'kage_ude', '……手ごわいな。のど飴で体力を戻しながら、弱点を探せ。体力は戻しておいた。']]), 900); });
+    },
+  }));
+}
+
+// ============ 1コマ ============
+const clock = new THREE.Clock();
+const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
+let started = false;
+function step() {
+  const dt = Math.min(clock.getDelta(), 0.05); const t = clock.elapsedTime;
+  if (started && !paused && !S.busy && !S.battle) {
+    // 入力 → カメラから見た向きで動く
+    let mx = 0, my = 0;
+    if (keys.KeyW || keys.ArrowUp) my += 1; if (keys.KeyS || keys.ArrowDown) my -= 1;
+    if (keys.KeyA || keys.ArrowLeft) mx -= 1; if (keys.KeyD || keys.ArrowRight) mx += 1;
+    if (keys.KeyQ) S.camYaw -= 1.8 * dt; if (keys.KeyR) S.camYaw += 1.8 * dt;
+    if (pad.id !== null) { mx += pad.x; my -= pad.y; }
+    const mag = S.view || SWG.active ? 0 : Math.min(1, Math.hypot(mx, my));
+    if (mag > 0.08) {
+      // カメラの前（図面の座標）：カメラは camYaw の向きから見ている＝前は camYaw+π
+      const fwd = S.camYaw + Math.PI;
+      const ang = fwd + Math.atan2(-mx, my);
+      const run = keys.ShiftLeft || keys.ShiftRight || pad.dash;
+      const sp = (run ? 7.5 : 4.2) * mag * dt;
+      tryMove(Math.cos(ang) * sp, Math.sin(ang) * sp);
+      // 向き（なめらかに）
+      let da = ang - S.yaw; da = Math.atan2(Math.sin(da), Math.cos(da)); S.yaw += da * Math.min(1, dt * 12);
+      S.walkT += dt * (run ? 15 : 10);
+      // 絵の左右：画面の右へ進むときは右向き（元の絵は正面）
+      if (Math.abs(mx) > 0.2) S.face = mx > 0 ? 1 : -1;
+    } else S.walkT = 0;
+    if (S.sp) { document.getElementById('plF').textContent = S.ret.f; document.getElementById('plN').textContent = SP[S.sp].title; }
+    else updatePlace();
+    if (S.spCool > 0) S.spCool -= dt;
+    near = findNear();
+    const pr = document.getElementById('prompt');
+    if (near) { document.getElementById('prT').textContent = near.label; pr.style.display = 'block'; } else pr.style.display = 'none';
+    // ゴールに近づいたら自動で
+    if (near && near.t === 'goal' && !S.done && !S.endShown) bossOrEnding();
+  } else if (!S.busy) document.getElementById('prompt').style.display = 'none';
+  if (S.busy || S.battle) document.getElementById('prompt').style.display = 'none';
+
+  // 生活者の絵
+  const z = S.sp ? (S.zoff || 0) : FL[S.f].z;
+  player.visible = !(S.view && S.view.hidePlayer);
+  const bob = S.walkT ? Math.abs(Math.sin(S.walkT)) * 0.09 : Math.sin(t * 2) * 0.015;
+  player.position.copy(V(S.x, S.y, z));
+  pBody.position.y = bob - (S.sit ? 0.4 : 0);
+  const faceYaw = S.view ? Math.atan2(-S.view.pos.z - S.y, S.view.pos.x - S.x) : S.camYaw;
+  pBody.rotation.y = -faceYaw - Math.PI / 2;
+  pBody.rotation.z = S.walkT ? Math.sin(S.walkT) * 0.06 : 0;
+  pBody.scale.x = Math.abs(pBody.scale.x) * S.face;
+  pBody.visible = S.look === '2d'; model.visible = S.look !== '2d';
+  if (model.visible) {
+    model.rotation.y = S.yaw + Math.PI / 2;
+    const sw = S.walkT ? Math.sin(S.walkT) : 0;
+    hipL.rotation.x = sw * 0.6; hipR.rotation.x = -sw * 0.6;
+    shL.rotation.x = -sw * 0.5; shR.rotation.x = sw * 0.5;
+    model.position.y = S.walkT ? Math.abs(Math.cos(S.walkT)) * 0.04 : Math.sin(t * 2) * 0.008;
+    head.rotation.z = S.walkT ? sw * 0.05 : Math.sin(t * 0.8) * 0.03;
+    if (S.sit) { hipL.rotation.x = hipR.rotation.x = -1.45; model.position.y = -0.26; shL.rotation.x = shR.rotation.x = -0.7; }
+  }
+
+  // カメラ
+  const target = V(S.x, S.y, z + 1.25);
+  const fovWant = S.view && S.view.fov ? S.view.fov : 52;
+  document.body.classList.toggle('onview', !!(S.view && (S.view.tv || S.view.vf)));
+  document.body.classList.toggle('talking', talkEl.style.display === 'block');
+  if (camera.fov !== fovWant) { camera.fov = fovWant; camera.updateProjectionMatrix(); }
+  if (S.view) {
+    camPos.copy(S.view.pos); camLook.copy(S.view.look);
+    camera.position.copy(camPos); camera.lookAt(camLook);
+  } else if (S.sp) {
+    const sp = SP[S.sp]; const pitch = Math.max(0.12, Math.min(1.15, S.camPitch));
+    let dist = S.camDist;
+    for (let d = 0.4; d <= S.camDist; d += 0.2) {
+      const qx = S.x + Math.cos(S.camYaw) * Math.cos(pitch) * d, qy = S.y + Math.sin(S.camYaw) * Math.cos(pitch) * d, qz = z + 1.25 + Math.sin(pitch) * d;
+      if (!sp.inRoom(qx, qy) || qz > sp.ceil) { dist = Math.max(1.0, d - 0.25); break; }
+    }
+    const want = target.clone().add(new THREE.Vector3(Math.cos(S.camYaw) * Math.cos(pitch) * dist, Math.sin(pitch) * dist, -Math.sin(S.camYaw) * Math.cos(pitch) * dist));
+    camPos.lerp(want, Math.min(1, dt * 8)); camLook.lerp(target, Math.min(1, dt * 10));
+    if (camPos.distanceTo(want) > 8) { camPos.copy(want); camLook.copy(target); }
+    camera.position.copy(camPos); camera.lookAt(camLook);
+  } else {
+  let dist = S.camDist;
+  // 建物の中は 3m の壁の陰に入らないよう、見下ろす角度に下限を設ける
+  const pitch = S.outdoors ? S.camPitch : Math.max(S.camPitch, 0.82);
+  // 壁で引きを縮める（2D の地図で、カメラの方向に歩けない所があれば手前で止める）
+  if (!S.outdoors && wallCut > 10) {
+    for (let d = 0.5; d < dist; d += 0.25) {
+      const qx = S.x + Math.cos(S.camYaw) * Math.cos(pitch) * d, qy = S.y + Math.sin(S.camYaw) * Math.cos(pitch) * d;
+      if (!walkable(S.f, qx, qy)) { dist = Math.max(2.2, d - 0.3); break; }
+    }
+  }
+  const want = target.clone().add(new THREE.Vector3(Math.cos(S.camYaw) * Math.cos(pitch) * dist, Math.sin(pitch) * dist, -Math.sin(S.camYaw) * Math.cos(pitch) * dist));
+  if (wallCut > 10 && !S.outdoors) want.y = Math.min(want.y, z + FL[S.f].h - 0.4);
+  camPos.lerp(want, Math.min(1, dt * 8)); camLook.lerp(target, Math.min(1, dt * 10));
+  if (camPos.distanceTo(want) > 30) { camPos.copy(want); camLook.copy(target); }
+  camera.position.copy(camPos); camera.lookAt(camLook);
+  }
+
+  // 動くもの
+  for (const m of memoObjs) if (m.visible) { m.userData.card.rotation.y = t * 2; m.userData.card.position.y = 1.3 + Math.sin(t * 3 + m.userData.i) * 0.12; }
+  TEX_SCREENS.offset.x = Math.floor(t * 0.6) * 0.125;
+  if (goalObj && goalObj.visible) goalObj.children[0].visible = Math.hypot(S.x - D.goal.x, S.y - D.goal.y) > 7;
+  if (S.sp && !paused) SP[S.sp].update(t, dt);
+  if (started) { updateEnemies(dt, t); bgmTick(dt); }
+  if (started) drawMini();
+  renderer.render(S.sp ? SP[S.sp].scene : scene, camera);
+}
+function tryMove(dx, dy) {
+  const n = Math.ceil(Math.hypot(dx, dy) / 0.08);
+  const ok = S.sp ? SP[S.sp].walk : (x, y) => walkable(S.f, x, y);
+  for (let k = 0; k < n; k++) {
+    const sx = dx / n, sy = dy / n;
+    if (ok(S.x + sx, S.y + sy)) { S.x += sx; S.y += sy; }
+    else if (ok(S.x + sx, S.y)) S.x += sx;
+    else if (ok(S.x, S.y + sy)) S.y += sy;
+  }
+}
+
+// ============ はじまり ============
+enterFloor('3F');
+S.outdoors = true; applyFloorVisibility();
+S.yaw = D.start.yaw; S.camYaw = S.yaw + Math.PI;
+camPos.copy(V(S.x, S.y - 40, 60)); camLook.copy(V(S.x, S.y + 20, 20));
+document.getElementById('stMemoN').textContent = D.memos.length;
+document.getElementById('loading').style.display = 'none';
+// タイトルでは建物のまわりをゆっくり回る
+let titleT = 0;
+function titleLoop() {
+  if (started) return;
+  titleT += 0.0016;
+  const [bx0, by0, bx1, by1] = D.bbox; const cx = (bx0 + bx1) / 2, cy = (by0 + by1) / 2;
+  camera.position.copy(V(cx + Math.cos(titleT) * 190, cy + Math.sin(titleT) * 190, 95));
+  camera.lookAt(V(cx, cy, 30));
+  renderer.render(scene, camera);
+  requestAnimationFrame(titleLoop);
+}
+titleLoop();
+document.getElementById('title').addEventListener('pointerdown', () => start());
+function start() {
+  if (started) return; started = true;
+  try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {}
+  document.getElementById('title').style.display = 'none'; document.body.classList.remove('intitle');
+  camPos.copy(camera.position); camLook.copy(V(S.x, S.y, D.ground_z));
+  S.t0 = performance.now(); S.busy = false; drawStatus();
+  renderer.setAnimationLoop(step);
+  setTimeout(() => say(OPENING), 700);
+}
+document.querySelectorAll('#swbtns div').forEach(d => d.addEventListener('pointerdown', () => swPress(+d.dataset.n)));
+window.__game = { P, EN, ENEMIES, BGM, startBattle, bossOrEnding, get B() { return B; }, S, D, FL, SP, ONAIR, enterSp, exitSp, swPress, get SWG() { return SWG; }, enterFloor, walkable, roomAt, renderer, camera, teleport: (fn, x, y) => { S.outdoors = false; enterFloor(fn); S.x = x; S.y = y; S.roomNow = -2; } };
+</script>
+</body>
+</html>
