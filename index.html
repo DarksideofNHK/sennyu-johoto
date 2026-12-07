@@ -294,7 +294,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
 // ============ データ ============
-const D = await (await fetch('data/joho_game.json?v=20261207b')).json();
+const D = await (await fetch('data/joho_game.json?v=20261207c')).json();
 const G = D.grid, GW = G.w, GH = G.h, RES = G.res;
 const FL = {};            // name -> floor info
 D.floors.forEach((f, i) => { f.idx = i; FL[f.name] = f; });
@@ -445,6 +445,8 @@ const FX_KIND = {
     float aa = clamp(1.5 - fwidth(vWP.x / pwid) * 2.0, 0.0, 1.0);
     float e = max(joint(vWP.x, pwid, 0.014), joint(-vWP.z + off, 2.4, 0.016)) * aa;
     diffuseColor.rgb *= mix(1.0, 0.86 + 0.24 * h21(vec2(idx, floor((-vWP.z + off) / 2.4))), aa) * (1.0 - 0.4 * e);`,
+  // 植え込みの葉：まだら
+  plant: `float n1 = h21(floor(vWP.xz / 0.35) + floor(vWP.y / 0.2)); diffuseColor.rgb *= 0.75 + 0.45 * n1;`,
   // 黒い横ルーバー
   louver: `float s = fract(y / 0.32); diffuseColor.rgb *= mix(0.45, 1.35, smoothstep(0.15, 0.75, s));`,
   // ガラスの帯（方立て 1.6m・階の帯）
@@ -895,6 +897,17 @@ function facadeParts(e, put) {
     const n = Math.max(1, Math.floor(L / 1.8)); for (let j = 0; j <= n; j++) put('mullion', segBox(along(L * j / n, 0), along(L * j / n, 0.15), 0.06, z0 + 0.25, z1 - 0.4));
   }
 }
+const PLANTER_MAT = { planter: toon('#e4e4e1'), plant: fx(toon('#5d9a4f'), 'plant'), rail: FM.tglass };
+function planterParts(fn) {
+  const out = { planter: [], plant: [], rail: [] };
+  for (const [f, p, q, z, nx, ny] of (D.planters || [])) {
+    if (f !== fn) continue;
+    const pi = [p[0] - nx * 0.45, p[1] - ny * 0.45], qi = [q[0] - nx * 0.45, q[1] - ny * 0.45];
+    out.planter.push(segBox(pi, qi, 0.7, z, z + 0.55)); out.plant.push(segBox(pi, qi, 0.6, z + 0.55, z + 0.85));
+    out.rail.push(segBox(p, q, 0.02, z + 0.06, z + 1.15));
+  }
+  return out;
+}
 const shell = {};   // floor -> group
 const shellParts = {};
 for (const f of D.floors) shellParts[f.name] = {};
@@ -907,6 +920,7 @@ for (const f of D.floors) {
   // テラスの木のデッキ（外から見るとき用。中に入った階は buildFloor のデッキが出る＝同時には見えない）
   const tr = f.terr.filter(t => t.k === 'terrace' || t.k === 'balcony');
   if (tr.length) grp.add(new THREE.Mesh(triGeo(tr, f.z + 0.06), FM.deck));
+  { const pp = planterParts(f.name); for (const k in pp) { const m = meshOf(pp[k], PLANTER_MAT[k], k === 'planter'); if (m) grp.add(m); } }
   shadowize(grp);
   shell[f.name] = grp; world.add(grp);
 }
@@ -998,6 +1012,7 @@ function buildFloor(fn) {
   const cm = meshOf(cols, toon('#c4c1b8')); if (cm) grp.add(cm);
   const rails = f.rails.map(([ax, ay, bx, by]) => boxGeo(ax, ay, bx, by, 0.06, z + 0.9, z + 1.1));
   const rm2 = meshOf(rails, toon('#d0d4da'), false); if (rm2) grp.add(rm2);
+  { const pp = planterParts(fn); for (const k of ['planter', 'plant']) { const m = meshOf(pp[k], PLANTER_MAT[k], k === 'planter'); if (m) grp.add(m); } }   // テラスの植え込み（中から見るとき）
   // コア（EV・階段は色を変える）
   const coreG = { core_ev: [], core_stair: [], core_ps: [] };
   for (const c of f.cores) {
