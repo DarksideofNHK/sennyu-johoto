@@ -328,6 +328,12 @@ const cellIdx = (x, y) => {
   if (i < 0 || j < 0 || i >= GH || j >= GW) return -1;
   return i * GW + j;
 };
+// 塔の東の足もとの低い棟（4通の入る白い帯の棟・2026-12-07 ユーザーの写真から）。歩いて通り抜けないように地図から外す
+const TOWER_WING = { x0: -42.6, x1: -36.2, y0: 167.0, y1: 197.2, top: D.ground_z + 6.9 };
+for (const nm of ['3F']) if (FL[nm]) {
+  const W_ = TOWER_WING, m = FL[nm].walkMask;
+  for (let y = W_.y0; y <= W_.y1; y += RES / 2) for (let x = W_.x0; x <= W_.x1; x += RES / 2) { const k = cellIdx(x, y); if (k >= 0) m[k] = 0; }
+}
 const walkable = (f, x, y) => { const k = cellIdx(x, y); return k >= 0 && FL[f].walkMask[k] === 1; };
 const walkableBase = walkable;
 // 建物の屋根の高さ・下端の地図（街並み・放送センターのほかの棟・情報棟）。OBS 0 は建物なし。
@@ -345,6 +351,7 @@ function heightGrid(gx0, gy0, gw, gh, res) {
     }
   };
   for (const b of D.context || []) fill(b.p, D.ground_z + b.h);
+  { const W_ = TOWER_WING; fill([[W_.x0, W_.y0], [W_.x1, W_.y0], [W_.x1, W_.y1], [W_.x0, W_.y1]], W_.top); }
   for (const q of D.campus || []) if (q.k !== 'antenna' && q.top > D.ground_z + 0.5 && q.p.length >= 3) fill(q.p, q.top);
   for (const f of D.floors) if (f.z + f.h > D.ground_z + 0.1) for (const sl of f.slabs || []) for (const t of sl.i) fill(t.map(i => sl.v[i]), f.z + f.h, Math.max(D.ground_z, f.z));
   const idx = (x, y) => { const j = Math.floor((x - gx0) / res), i = Math.floor((y - gy0) / res); return (i < 0 || j < 0 || i >= gh || j >= gw) ? -1 : i * gw + j; };
@@ -728,7 +735,7 @@ const MAT_OUT = {
   nhk: fx(toon('#d3d6da'), 'city'),
   tile: fx(toon('#a39389'), 'tile'),
   lobby: fx(glassStd('#4e5d68', { metalness: 0.35, roughness: 0.06 }), 'lobby'),
-  fascia: toon('#24262b', { side: THREE.DoubleSide }),
+  fascia: toon('#24262b', { side: THREE.DoubleSide }), gray: toon('#bfc2c4'),
   roof: toon('#8f969e'), roofGreen: toon('#5f8f57'), hallRoof: toon('#8a8d92'),
   white: toon('#f4f6f6', { emissive: '#45484b' }), metal: toon('#3c4047'), dish: toon('#e6e8e9', { emissive: '#1e2022' }), red: toon('#d9362b'),
   aviation: new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 0.25, 0.15) }),
@@ -887,6 +894,29 @@ if (D.campus && D.campus.length) {
       P = PP;
     }
     const wall = q.k === 'tower' ? 'tower' : (q.wall || 'nhk');
+    if (q.k === 'tower') {
+      // 2026-12-07 ユーザーの写真：ガラスは地面に着いていない。下の2階ほどは奥へ引っ込んだ暗い足もとと柱、手前に白い帯の低い棟
+      const zg = G0 + 9.5, Q = q.p.map(p => [p[0], p[1]]);
+      const c0 = [Q.reduce((a, p) => a + p[0], 0) / 4, Q.reduce((a, p) => a + p[1], 0) / 4];
+      const e1 = [Q[1][0] - Q[0][0], Q[1][1] - Q[0][1]], e2 = [Q[2][0] - Q[1][0], Q[2][1] - Q[1][1]];
+      const L1 = Math.hypot(...e1), L2 = Math.hypot(...e2), u1 = [e1[0] / L1, e1[1] / L1], u2 = [e2[0] / L2, e2[1] / L2];
+      const rect = (h1, h2) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [c0[0] + u1[0] * h1 * a + u2[0] * h2 * b, c0[1] + u1[1] * h1 * a + u2[1] * h2 * b]);
+      const core = rect(L1 / 2 - 3.2, L2 / 2 - 3.2);
+      let cp = prism(core, G0 - 0.2, zg); put('lobby', cp.walls);
+      cp = prism(P, zg - 0.6, zg); put('white', cp.walls); put('fascia', cp.cap);   // 軒裏（下から見える暗い面・両面）
+      const sof = new THREE.ShapeGeometry(new THREE.Shape(P.map(([x, y]) => new THREE.Vector2(x, y)))); sof.rotateX(-Math.PI / 2); sof.translate(0, zg - 0.6, 0); put('fascia', sof);
+      // 柱：外周の少し内側に 8m おき
+      for (const [hA, hB, ua, ub, La] of [[L1 / 2 - 1.1, L2 / 2 - 1.1, u1, u2, L1], [L2 / 2 - 1.1, L1 / 2 - 1.1, u2, u1, L2]]) {
+        const nCol = Math.max(2, Math.round((La - 4.4) / 8)) + 1;
+        for (const sg of [-1, 1]) for (let i = 0; i < nCol; i++) {
+          const t = -hA + (2 * hA) * i / (nCol - 1), x = c0[0] + ua[0] * t + ub[0] * hB * sg, y = c0[1] + ua[1] * t + ub[1] * hB * sg;
+          put('metal', box(x - 0.55, y - 0.55, G0 - 0.2, x + 0.55, y + 0.55, zg - 0.6));
+        }
+      }
+      const pr = prism(P, zg, top); put('tower', pr.walls); put('roof', pr.cap);
+      for (let i = 0; i < P.length; i++) put('metal', boxGeo(P[i][0], P[i][1], P[(i + 1) % P.length][0], P[(i + 1) % P.length][1], 0.35, top, top + 1.1));
+      continue;
+    }
     const pr = prism(P, G0 - 0.2, top);
     put(wall, wall === 'nhk' ? withBid(pr.walls, 40 + P.length) : pr.walls);
     put(q.roof === 'green' ? 'roofGreen' : 'roof', pr.cap);
@@ -917,19 +947,24 @@ if (D.campus && D.campus.length) {
     put('fascia', box(wx + 7.8, 143.3, G0 + 4.4, wx + 8.2, 162.7, G0 + 5.1));
     put('concrete', box(wx, 144, G0 - 0.2, wx + 6, 162, G0 + 0.12));
   }
-  // 塔（ガラスの棟）の通用口「4通」（2026-12-07・ユーザー「ガラスの放送センターの方にも同じような通用口（4通）がある」）。
-  // 塔の東の面（x≈−42.57・同じ広場に面する）に、玄関より小さいガラスの入口と庇。どの面・どこかは見当
+  // 塔（ガラスの棟）の通用口「4通」（2026-12-07・ユーザーの写真：塔の東の中庭から見ると、塔の足もとに白い帯と黒い横長の窓の低い棟がある）。
+  // 低い棟の大きさ・入口の位置は写真からの見当。当たり判定は TOWER_WING
   {
-    const wx = -42.57, ya = 178, yb = 186, zt = G0 + 3.2;
+    const W_ = TOWER_WING, x0 = W_.x0, x1 = W_.x1, y0 = W_.y0, y1 = W_.y1;
+    put('gray', box(x0, y0, G0 - 0.2, x1, y1, G0 + 3.4));
+    put('fascia', box(x0, y0, G0 + 3.4, x1 + 0.05, y1, G0 + 5.3));
+    for (let y = y0 + 1.6; y < y1 - 0.5; y += 1.6) put('metal', box(x1, y - 0.04, G0 + 3.4, x1 + 0.12, y + 0.04, G0 + 5.3));
+    put('white', box(x0, y0 - 0.15, G0 + 5.3, x1 + 0.3, y1 + 0.15, W_.top));
+    put('roof', box(x0, y0, W_.top, x1, y1, W_.top + 0.05));
+    const wx = x1, ya = 178, yb = 186, zt = G0 + 2.8;
     put('lobby', box(wx - 0.3, ya, G0, wx + 0.35, yb, zt));
     for (let y = ya; y <= yb + 0.01; y += 2) put('metal', box(wx + 0.3, y - 0.07, G0, wx + 0.5, y + 0.07, zt));
-    put('metal', box(wx + 0.3, ya, G0 + 2.3, wx + 0.5, yb, G0 + 2.42));
+    put('metal', box(wx + 0.3, ya, G0 + 2.2, wx + 0.5, yb, G0 + 2.32));
     put('metal', box(wx + 0.3, ya, zt - 0.12, wx + 0.5, yb, zt + 0.1));
-    put('white', box(wx, 176.5, G0 + 3.6, wx + 4.5, 187.5, G0 + 4.0));
-    put('fascia', box(wx + 4.3, 176.3, G0 + 3.5, wx + 4.7, 187.7, G0 + 4.1));
-    put('concrete', box(wx, 177, G0 - 0.2, wx + 3.5, 187, G0 + 0.12));
+    put('white', box(wx, 176.5, G0 + 3.0, wx + 3.2, 187.5, G0 + 3.35));
+    put('concrete', box(wx, 177, G0 - 0.2, wx + 2.5, 187, G0 + 0.12));
   }
-  const MK = { tower: MAT_OUT.tower, concrete: MAT_OUT.concrete, grid: MAT_OUT.grid, nhk: MAT_OUT.nhk, tile: MAT_OUT.tile, lobby: MAT_OUT.lobby, fascia: MAT_OUT.fascia, roof: MAT_OUT.roof, roofGreen: MAT_OUT.roofGreen, hallRoof: MAT_OUT.hallRoof, white: MAT_OUT.white, metal: MAT_OUT.metal, dish: MAT_OUT.dish, red: MAT_OUT.red };
+  const MK = { tower: MAT_OUT.tower, concrete: MAT_OUT.concrete, grid: MAT_OUT.grid, nhk: MAT_OUT.nhk, tile: MAT_OUT.tile, lobby: MAT_OUT.lobby, fascia: MAT_OUT.fascia, gray: MAT_OUT.gray, roof: MAT_OUT.roof, roofGreen: MAT_OUT.roofGreen, hallRoof: MAT_OUT.hallRoof, white: MAT_OUT.white, metal: MAT_OUT.metal, dish: MAT_OUT.dish, red: MAT_OUT.red };
   for (const k in add) {
     const gs = add[k].map(g => g.index ? g.toNonIndexed() : g);
     // bid は nhk の壁だけ。ほかは属性をそろえるため外す
@@ -1894,7 +1929,7 @@ function transition(label, mid) {
 let bannerT = null;
 function updatePlace() {
   // 外で本館の正面玄関の前（庇のあたり）にいるときは名前を出す
-  const r = S.outdoors ? (S.drone && S.alt > 2 ? -9 : Math.abs(S.x + 36) < 9 && Math.abs(S.y - 153) < 12 ? -3 : Math.abs(S.x + 37) < 7 && Math.abs(S.y - 182) < 8 ? -4 : -1) : roomAt(S.f, S.x, S.y);
+  const r = S.outdoors ? (S.drone && S.alt > 2 ? -9 : Math.abs(S.x + 36) < 9 && Math.abs(S.y - 153) < 12 ? -3 : Math.abs(S.x + 31) < 6 && Math.abs(S.y - 182) < 9 ? -4 : -1) : roomAt(S.f, S.x, S.y);
   if (r === S.roomNow) return; S.roomNow = r;
   let name = S.outdoors ? (r === -9 ? '上空（ドローン）' : r === -3 ? '本館の正面玄関' : r === -4 ? '塔の通用口（4通）' : '情報棟の外') : '';
   if (r >= 0) { const R = D.rooms[r]; name = R.n; }
