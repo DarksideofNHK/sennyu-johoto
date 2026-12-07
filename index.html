@@ -255,6 +255,7 @@ body.onview #place,body.onview #mm,body.onview #stats,body.onview #date{visibili
     <table>
       <tr><td>W A S D ／ 矢印</td><td>歩く（Shift で走る）</td></tr>
       <tr><td>マウスでドラッグ ／ Q・R</td><td>カメラを回す（ホイールで寄る・引く）</td></tr>
+      <tr><td>Z ／ X</td><td>外にいるとき：見上げる ／ 見下ろす（マウスなら上へドラッグで見上げる）</td></tr>
       <tr><td>E ／ Space ／ Enter</td><td>調べる・話す・エレベーター</td></tr>
       <tr><td>M</td><td>地図を大きく</td></tr>
       <tr><td>F</td><td>霧のモード</td></tr>
@@ -413,6 +414,22 @@ function updateSun(cx, cy, cz, ext) {
 // トゥーンの段
 const grad = (() => { const d = new Uint8Array([90, 170, 255]); const t = new THREE.DataTexture(d, 3, 1, THREE.RedFormat); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t; })();
 const toon = (color, extra = {}) => new THREE.MeshToonMaterial({ color, gradientMap: grad, ...extra });
+// 見上げているとき、カメラのそばの木の葉を消す（葉の中にカメラが入って何も見えなくなるのを防ぐ）
+const CUT = { value: 0 };
+function cutaway(mat) {
+  mat.onBeforeCompile = sh => {
+    sh.uniforms.uCut = CUT;
+    sh.vertexShader = 'varying vec3 vCutP;\n' + sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+      { vec4 cp = vec4(transformed, 1.0);
+      #ifdef USE_INSTANCING
+        cp = instanceMatrix * cp;
+      #endif
+        vCutP = (modelMatrix * cp).xyz; }`);
+    sh.fragmentShader = 'varying vec3 vCutP; uniform float uCut;\n' + sh.fragmentShader.replace('void main() {', 'void main() {\n  if (uCut > 0.0 && distance(vCutP, cameraPosition) < uCut) discard;');
+  };
+  mat.customProgramCacheKey = () => 'cutaway';
+  return mat;
+}
 const LINE = new THREE.LineBasicMaterial({ color: '#141a2a', transparent: true, opacity: 0.85 });
 
 // ---- 壁の模様をシェーダーで描く（窓・パネルの目地・ガラスの格子・タイル）----
@@ -420,7 +437,10 @@ const LINE = new THREE.LineBasicMaterial({ color: '#141a2a', transparent: true, 
 const UNI = { night: { value: 0 }, gz: { value: 12.0 } };
 const FX_COMMON = `varying vec3 vWP; varying vec3 vWN; varying float vBid; uniform float uNight; uniform float uGZ;
   float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
-  float joint(float v, float per, float w){ float g = abs(fract(v / per + 0.5) - 0.5) * per; return 1.0 - smoothstep(w * 0.5, w, g); }`;
+  float joint(float v, float per, float w){ float g = abs(fract(v / per + 0.5) - 0.5) * per;
+    // 線が画面の1点より細いと、動くたびに出たり消えたりする＝1.5点の幅に広げて濃さを下げる・間隔が詰まったら消す
+    float fw = fwidth(v); float we = max(w, fw * 1.5);
+    return (1.0 - smoothstep(we * 0.5, we, g)) * clamp(w / we, 0.0, 1.0) * (1.0 - smoothstep(0.12, 0.35, fw / per)); }`;
 const FX_KIND = {
   // 街並み：建物ごとに色と窓の割り付けを変える・遠くは平均の色に
   city: `float bw = 2.0 + 1.8 * h21(vec2(vBid, 1.0)); float fh = 3.3 + 0.7 * h21(vec2(vBid, 2.0));
@@ -701,7 +721,7 @@ const MAT_OUT = {
   const NN = Math.min(N, 2500);
   const mkCrown = d => { const g = new THREE.IcosahedronGeometry(1, d); g.scale(1, 1.15, 1); g.translate(0, 1.0, 0); return g; };
   const trunk = new THREE.CylinderGeometry(0.16, 0.26, 1, 5, 1, true); trunk.translate(0, 0.5, 0);
-  const crownMat = toon('#ffffff'), trunkMat = toon('#5b4636');
+  const crownMat = cutaway(toon('#ffffff')), trunkMat = toon('#5b4636');
   const M4 = new THREE.Matrix4(), q = new THREE.Quaternion(), col = new THREE.Color();
   const greens = ['#3f7d3d', '#4d8c45', '#356e3a', '#5a9550', '#2f6635', '#6b9a4f'];
   window.TREES = [];
@@ -744,7 +764,7 @@ const MAT_OUT = {
     }
     if (ST.length) {
       const cg = new THREE.IcosahedronGeometry(1, 2), tg = new THREE.CylinderGeometry(0.16, 0.22, 1, 6); tg.translate(0, 0.5, 0);
-      const cm = new THREE.InstancedMesh(cg, toon('#ffffff'), ST.length), tm = new THREE.InstancedMesh(tg, toon('#5b4636'), ST.length);
+      const cm = new THREE.InstancedMesh(cg, cutaway(toon('#ffffff')), ST.length), tm = new THREE.InstancedMesh(tg, toon('#5b4636'), ST.length);
       const M4 = new THREE.Matrix4(), q = new THREE.Quaternion(), col = new THREE.Color(), gr = ['#5a9a52', '#68a65c', '#4f8c4a'];
       ST.forEach(([x, y, h, r, v], i) => {
         M4.compose(new THREE.Vector3(x, G + h * 0.62, -y), q, new THREE.Vector3(r, h * 0.42, r)); cm.setMatrixAt(i, M4);
@@ -1379,6 +1399,9 @@ const OPENING = [
 
 // ============ 入力 ============
 const keys = {};
+// カメラの上下：外にいるときだけ 0.12 より下（見上げ）まで行ける
+const PITCH_LOW = -0.75;
+function clampPitch(p) { return Math.max(S.outdoors && !S.sp ? PITCH_LOW : 0.12, Math.min(1.25, p)); }
 addEventListener('keydown', e => {
   if (e.repeat && ['KeyE', 'Space', 'Enter', 'Escape', 'KeyM', 'KeyF'].includes(e.code)) return;
   keys[e.code] = true; onKey(e);
@@ -1386,7 +1409,7 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => { keys[e.code] = false; });
 let drag = null;
 canvas.addEventListener('pointerdown', e => { if (e.pointerType === 'touch') return; drag = { x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); });
-canvas.addEventListener('pointermove', e => { if (!drag) return; S.camYaw += (e.clientX - drag.x) * 0.006; S.camPitch = Math.max(0.12, Math.min(1.25, S.camPitch + (e.clientY - drag.y) * 0.004)); drag = { x: e.clientX, y: e.clientY }; });
+canvas.addEventListener('pointermove', e => { if (!drag) return; S.camYaw += (e.clientX - drag.x) * 0.006; S.camPitch = clampPitch(S.camPitch + (e.clientY - drag.y) * 0.004); drag = { x: e.clientX, y: e.clientY }; });
 canvas.addEventListener('pointerup', () => { drag = null; });
 canvas.addEventListener('wheel', e => { S.camDist = Math.max(3.5, Math.min(24, S.camDist * (1 + Math.sign(e.deltaY) * 0.1))); }, { passive: true });
 
@@ -1405,7 +1428,7 @@ if (isTouch) {
   document.getElementById('bMap').addEventListener('pointerdown', () => toggleMap());
   let tc = null;
   canvas.addEventListener('pointerdown', e => { if (e.pointerType === 'touch') { tc = { id: e.pointerId, x: e.clientX, y: e.clientY }; } });
-  canvas.addEventListener('pointermove', e => { if (tc && e.pointerId === tc.id) { S.camYaw += (e.clientX - tc.x) * 0.008; S.camPitch = Math.max(0.12, Math.min(1.25, S.camPitch + (e.clientY - tc.y) * 0.005)); tc.x = e.clientX; tc.y = e.clientY; } });
+  canvas.addEventListener('pointermove', e => { if (tc && e.pointerId === tc.id) { S.camYaw += (e.clientX - tc.x) * 0.008; S.camPitch = clampPitch(S.camPitch + (e.clientY - tc.y) * 0.005); tc.x = e.clientX; tc.y = e.clientY; } });
   canvas.addEventListener('pointerup', e => { if (tc && e.pointerId === tc.id) tc = null; });
 }
 talkEl.addEventListener('pointerdown', () => nextLine());
@@ -2378,6 +2401,7 @@ function step() {
     if (keys.KeyW || keys.ArrowUp) my += 1; if (keys.KeyS || keys.ArrowDown) my -= 1;
     if (keys.KeyA || keys.ArrowLeft) mx -= 1; if (keys.KeyD || keys.ArrowRight) mx += 1;
     if (keys.KeyQ) S.camYaw -= 1.8 * dt; if (keys.KeyR) S.camYaw += 1.8 * dt;
+    if (keys.KeyZ) S.camPitch = clampPitch(S.camPitch - 0.9 * dt); if (keys.KeyX) S.camPitch = clampPitch(S.camPitch + 0.9 * dt);
     if (pad.id !== null) { mx += pad.x; my -= pad.y; }
     const mag = S.view || SWG.active ? 0 : Math.min(1, Math.hypot(mx, my));
     if (mag > 0.08) {
@@ -2426,7 +2450,7 @@ function step() {
   }
 
   // カメラ
-  const target = V(S.x, S.y, z + 1.25);
+  const target = V(S.x, S.y, z + 1.25); CUT.value = 0;
   const fovWant = S.view && S.view.fov ? S.view.fov : 52;
   document.body.classList.toggle('onview', !!(S.view && (S.view.tv || S.view.vf)));
   document.body.classList.toggle('talking', talkEl.style.display === 'block');
@@ -2448,7 +2472,10 @@ function step() {
   } else {
   let dist = S.camDist;
   // 建物の中は 3m の壁の陰に入らないよう、見下ろす角度に下限を設ける
-  const pitch = S.outdoors ? S.camPitch : Math.max(S.camPitch, 0.82);
+  let pitch = S.outdoors ? S.camPitch : Math.max(S.camPitch, 0.82);
+  // 見上げ（外だけ）：0.12 より下げると、カメラは地面近くまで下がって寄り、目線が上を向く（0→1）
+  const up = S.outdoors && pitch < 0.12 ? Math.min(1, (0.12 - pitch) / (0.12 - PITCH_LOW)) : 0;
+  if (up > 0) { pitch = 0.12 - 0.1 * up; dist *= 1 - 0.4 * up; }
   // 壁で引きを縮める（2D の地図で、カメラの方向に歩けない所があれば手前で止める）
   if (!S.outdoors && wallCut > 10) {
     for (let d = 0.5; d < dist; d += 0.25) {
@@ -2458,8 +2485,16 @@ function step() {
   }
   const want = target.clone().add(new THREE.Vector3(Math.cos(S.camYaw) * Math.cos(pitch) * dist, Math.sin(pitch) * dist, -Math.sin(S.camYaw) * Math.cos(pitch) * dist));
   if (wallCut > 10 && !S.outdoors) want.y = Math.min(want.y, z + FL[S.f].h - 0.4);
-  camPos.lerp(want, Math.min(1, dt * 8)); camLook.lerp(target, Math.min(1, dt * 10));
-  if (camPos.distanceTo(want) > 30) { camPos.copy(want); camLook.copy(target); }
+  let lookAt = target;
+  CUT.value = up > 0 ? 6 + 10 * up : 0;
+  if (up > 0) {
+    want.y = Math.max(want.y, z + 0.5);
+    // 上を向く角度（いちばん下げて約 70°）＝プレイヤーの真上の点を、カメラからその角度に見える高さに置く
+    const hd = Math.hypot(want.x - target.x, want.z - target.z);
+    lookAt = target.clone(); lookAt.y = want.y + hd * Math.tan(up * 1.22);
+  }
+  camPos.lerp(want, Math.min(1, dt * 8)); camLook.lerp(lookAt, Math.min(1, dt * 10));
+  if (camPos.distanceTo(want) > 30) { camPos.copy(want); camLook.copy(lookAt); }
   camera.position.copy(camPos); camera.lookAt(camLook);
   }
 
