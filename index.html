@@ -876,6 +876,18 @@ if (D.campus && D.campus.length) {
     const dg = new THREE.CylinderGeometry(2.2, 0.5, 1.2, 14); dg.rotateZ(-Math.PI / 2 - 0.5); dg.rotateY(Math.PI * 0.8); dg.translate(x, z + 3.0, -y); put('dish', dg);
     put('metal', box(x - 0.3, y - 0.3, z, x + 0.3, y + 0.3, z + 2.6));
   }
+  // 本館の正面玄関（2026-12-07・見た目だけ・中には入れない）。2016年の基本計画の「4階正面玄関前コンコース」を、本館と NHKホールの間の広場とみなした（場所・大きさは見当）。
+  // 本館の東の壁（x≈−42.4）に、ガラスの入口・方立て・張り出した白い庇・低い段。地面は今の高さのまま
+  {
+    const wx = -42.43, ya = 146, yb = 160, zt = G0 + 4.0;   // 南の PLATEAU の箱（y 110〜142）と重ならないよう北へ
+    put('lobby', box(wx - 0.3, ya, G0, wx + 0.35, yb, zt));
+    for (let y = ya; y <= yb + 0.01; y += 2) put('metal', box(wx + 0.3, y - 0.07, G0, wx + 0.5, y + 0.07, zt));
+    put('metal', box(wx + 0.3, ya, G0 + 2.55, wx + 0.5, yb, G0 + 2.7));
+    put('metal', box(wx + 0.3, ya, zt - 0.15, wx + 0.5, yb, zt + 0.1));
+    put('white', box(wx, 143.5, G0 + 4.5, wx + 8, 162.5, G0 + 5.0));
+    put('fascia', box(wx + 7.8, 143.3, G0 + 4.4, wx + 8.2, 162.7, G0 + 5.1));
+    put('concrete', box(wx, 144, G0 - 0.2, wx + 6, 162, G0 + 0.12));
+  }
   const MK = { tower: MAT_OUT.tower, concrete: MAT_OUT.concrete, grid: MAT_OUT.grid, nhk: MAT_OUT.nhk, tile: MAT_OUT.tile, lobby: MAT_OUT.lobby, fascia: MAT_OUT.fascia, roof: MAT_OUT.roof, roofGreen: MAT_OUT.roofGreen, hallRoof: MAT_OUT.hallRoof, white: MAT_OUT.white, metal: MAT_OUT.metal, dish: MAT_OUT.dish, red: MAT_OUT.red };
   for (const k in add) {
     const gs = add[k].map(g => g.index ? g.toNonIndexed() : g);
@@ -1622,9 +1634,10 @@ function transition(label, mid) {
 // ============ 場所の表示 ============
 let bannerT = null;
 function updatePlace() {
-  const r = S.outdoors ? -1 : roomAt(S.f, S.x, S.y);
+  // 外で本館の正面玄関の前（庇のあたり）にいるときは名前を出す
+  const r = S.outdoors ? (Math.abs(S.x + 36) < 9 && Math.abs(S.y - 153) < 12 ? -3 : -1) : roomAt(S.f, S.x, S.y);
   if (r === S.roomNow) return; S.roomNow = r;
-  let name = S.outdoors ? '情報棟の外' : '';
+  let name = S.outdoors ? (r === -3 ? '本館の正面玄関' : '情報棟の外') : '';
   if (r >= 0) { const R = D.rooms[r]; name = R.n; }
   document.getElementById('plF').textContent = S.outdoors ? '外' : S.f;
   if (name) document.getElementById('plN').textContent = name;
