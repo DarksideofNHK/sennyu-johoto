@@ -1438,7 +1438,9 @@ const keys = {};
 const PITCH_LOW = -0.75;
 // POV（自分の目線）：見上げは約85°まで・見下ろしは約70°まで
 function clampPov(p) { return Math.max(-1.2, Math.min(1.48, p)); }
-function togglePov() { S.pov = !S.pov; if (S.pov) S.povPitch = 0.12; document.body.classList.toggle('pov', S.pov); }
+// POV が効いているのは、ふつうに歩いている間だけ（スタジオなどの場面・中継の画面では三人称）
+function povOn() { return !!S.pov && !S.sp && !S.view; }
+function togglePov() { S.pov = !S.pov; if (S.pov) S.povPitch = 0.12; }
 function clampPitch(p) { return Math.max(S.outdoors && !S.sp ? PITCH_LOW : 0.12, Math.min(1.25, p)); }
 addEventListener('keydown', e => {
   if (e.repeat && ['KeyE', 'Space', 'Enter', 'Escape', 'KeyH', 'KeyV', 'KeyM', 'KeyF'].includes(e.code)) return;
@@ -1447,9 +1449,9 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => { keys[e.code] = false; });
 let drag = null;
 canvas.addEventListener('pointerdown', e => { if (e.pointerType === 'touch') return; drag = { x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); });
-canvas.addEventListener('pointermove', e => { if (!drag) return; if (S.pov) { S.camYaw -= (e.clientX - drag.x) * 0.005; S.povPitch = clampPov(S.povPitch - (e.clientY - drag.y) * 0.005); } else { S.camYaw += (e.clientX - drag.x) * 0.006; S.camPitch = clampPitch(S.camPitch + (e.clientY - drag.y) * 0.004); } drag = { x: e.clientX, y: e.clientY }; });
+canvas.addEventListener('pointermove', e => { if (!drag) return; if (povOn()) { S.camYaw -= (e.clientX - drag.x) * 0.005; S.povPitch = clampPov(S.povPitch - (e.clientY - drag.y) * 0.005); } else { S.camYaw += (e.clientX - drag.x) * 0.006; S.camPitch = clampPitch(S.camPitch + (e.clientY - drag.y) * 0.004); } drag = { x: e.clientX, y: e.clientY }; });
 canvas.addEventListener('pointerup', () => { drag = null; });
-canvas.addEventListener('wheel', e => { if (S.pov) return; S.camDist = Math.max(3.5, Math.min(24, S.camDist * (1 + Math.sign(e.deltaY) * 0.1))); }, { passive: true });
+canvas.addEventListener('wheel', e => { if (povOn()) return; S.camDist = Math.max(3.5, Math.min(24, S.camDist * (1 + Math.sign(e.deltaY) * 0.1))); }, { passive: true });
 
 // スマホ
 const isTouch = matchMedia('(pointer:coarse)').matches;
@@ -1467,7 +1469,7 @@ if (isTouch) {
   document.getElementById('bPov').addEventListener('pointerdown', () => togglePov());
   let tc = null;
   canvas.addEventListener('pointerdown', e => { if (e.pointerType === 'touch') { tc = { id: e.pointerId, x: e.clientX, y: e.clientY }; } });
-  canvas.addEventListener('pointermove', e => { if (tc && e.pointerId === tc.id) { if (S.pov) { S.camYaw -= (e.clientX - tc.x) * 0.007; S.povPitch = clampPov(S.povPitch - (e.clientY - tc.y) * 0.007); } else { S.camYaw += (e.clientX - tc.x) * 0.008; S.camPitch = clampPitch(S.camPitch + (e.clientY - tc.y) * 0.005); } tc.x = e.clientX; tc.y = e.clientY; } });
+  canvas.addEventListener('pointermove', e => { if (tc && e.pointerId === tc.id) { if (povOn()) { S.camYaw -= (e.clientX - tc.x) * 0.007; S.povPitch = clampPov(S.povPitch - (e.clientY - tc.y) * 0.007); } else { S.camYaw += (e.clientX - tc.x) * 0.008; S.camPitch = clampPitch(S.camPitch + (e.clientY - tc.y) * 0.005); } tc.x = e.clientX; tc.y = e.clientY; } });
   canvas.addEventListener('pointerup', e => { if (tc && e.pointerId === tc.id) tc = null; });
 }
 talkEl.addEventListener('pointerdown', () => nextLine());
@@ -2452,7 +2454,7 @@ function step() {
     const arrows = keys.ArrowUp || keys.ArrowDown || keys.ArrowLeft || keys.ArrowRight;
     if (keys.KeyA || keys.ArrowLeft) mx -= 1; if ((keys.KeyD && !arrows) || keys.ArrowRight) mx += 1;
     if (keys.KeyQ) S.camYaw -= 1.8 * dt; if (keys.KeyR) S.camYaw += 1.8 * dt;
-    if (S.pov) { if (keys.KeyZ) S.povPitch = clampPov(S.povPitch + 1.1 * dt); if (keys.KeyX) S.povPitch = clampPov(S.povPitch - 1.1 * dt); }
+    if (povOn()) { if (keys.KeyZ) S.povPitch = clampPov(S.povPitch + 1.1 * dt); if (keys.KeyX) S.povPitch = clampPov(S.povPitch - 1.1 * dt); }
     else { if (keys.KeyZ) S.camPitch = clampPitch(S.camPitch - 0.9 * dt); if (keys.KeyX) S.camPitch = clampPitch(S.camPitch + 0.9 * dt); }
     if (pad.id !== null) { mx += pad.x; my -= pad.y; }
     const mag = S.view || SWG.active ? 0 : Math.min(1, Math.hypot(mx, my));
@@ -2490,7 +2492,7 @@ function step() {
   pBody.rotation.y = -faceYaw - Math.PI / 2;
   pBody.rotation.z = S.walkT ? Math.sin(S.walkT) * 0.06 : 0;
   pBody.scale.x = Math.abs(pBody.scale.x) * S.face;
-  pBody.visible = S.look === '2d' && !S.pov; model.visible = S.look !== '2d' && !S.pov;
+  pBody.visible = S.look === '2d' && !povOn(); model.visible = S.look !== '2d' && !povOn();
   if (model.visible) {
     model.rotation.y = S.yaw + Math.PI / 2;
     const sw = S.walkT ? Math.sin(S.walkT) : 0;
@@ -2503,7 +2505,8 @@ function step() {
 
   // カメラ
   const target = V(S.x, S.y, z + 1.25); CUT.value = 0;
-  const fovWant = S.view && S.view.fov ? S.view.fov : (S.pov && !S.sp ? 72 : 52);
+  const fovWant = S.view && S.view.fov ? S.view.fov : (povOn() ? 72 : 52);
+  document.body.classList.toggle('pov', povOn());
   document.body.classList.toggle('onview', !!(S.view && (S.view.tv || S.view.vf)));
   document.body.classList.toggle('talking', talkEl.style.display === 'block');
   if (camera.fov !== fovWant) { camera.fov = fovWant; camera.updateProjectionMatrix(); }
@@ -2521,7 +2524,7 @@ function step() {
     camPos.lerp(want, Math.min(1, dt * 8)); camLook.lerp(target, Math.min(1, dt * 10));
     if (camPos.distanceTo(want) > 8) { camPos.copy(want); camLook.copy(target); }
     camera.position.copy(camPos); camera.lookAt(camLook);
-  } else if (S.pov) {
+  } else if (povOn()) {
     // POV：目の高さから、向いている方（camYaw の反対）を見る
     const eye = V(S.x, S.y, z + 1.55), fwd = S.camYaw + Math.PI, cp = Math.cos(S.povPitch);
     camPos.copy(eye); camLook.copy(eye).add(new THREE.Vector3(Math.cos(fwd) * cp, Math.sin(S.povPitch), -Math.sin(fwd) * cp));
