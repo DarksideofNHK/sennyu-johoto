@@ -1,0 +1,5 @@
+.DS_Store
+*.tmp
+# 手元だけ（公開しない）
+data/reach_report.txt
+shots/
