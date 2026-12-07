@@ -1238,9 +1238,13 @@ function part(geo, color, parent, x, y, z, outline = 1.06) {
 }
 const C_PINK = '#ef8fb1', C_BLUE = '#3a5fb8', C_SKIN = '#f6cfa8', C_HAIR = '#7a4a2a', C_POCKET = '#f7c6d6';
 const hipL = new THREE.Group(), hipR = new THREE.Group(); hipL.position.set(0.09, 0.74, 0); hipR.position.set(-0.09, 0.74, 0); model.add(hipL, hipR);
-for (const h of [hipL, hipR]) {
-  part(new THREE.CylinderGeometry(0.075, 0.065, 0.66, 8), C_PINK, h, 0, -0.35, 0);
-  part(new THREE.BoxGeometry(0.13, 0.07, 0.24), C_PINK, h, 0, -0.69, 0.04, 1.08);
+const kneeL = new THREE.Group(), kneeR = new THREE.Group();
+for (const [h, k] of [[hipL, kneeL], [hipR, kneeR]]) {
+  part(new THREE.CylinderGeometry(0.078, 0.07, 0.36, 8), C_PINK, h, 0, -0.17, 0);
+  k.position.set(0, -0.33, 0); h.add(k);
+  part(new THREE.SphereGeometry(0.07, 8, 6), C_PINK, k, 0, 0, 0, 0);
+  part(new THREE.CylinderGeometry(0.07, 0.063, 0.34, 8), C_PINK, k, 0, -0.17, 0);
+  part(new THREE.BoxGeometry(0.13, 0.07, 0.24), C_PINK, k, 0, -0.36, 0.04, 1.08);
 }
 const torso = part(new THREE.CylinderGeometry(0.15, 0.19, 0.5, 10), C_PINK, model, 0, 0.98, 0);
 const apron = part(new THREE.BoxGeometry(0.34, 0.66, 0.05), C_BLUE, model, 0, 0.86, 0.15, 1.05);
@@ -1249,9 +1253,14 @@ part(new THREE.BoxGeometry(0.16, 0.12, 0.02), C_POCKET, apron, 0, -0.12, 0.035, 
 const bib1 = part(new THREE.BoxGeometry(0.04, 0.26, 0.03), C_BLUE, model, 0.11, 1.2, 0.09, 0); bib1.rotation.z = 0.15;
 const bib2 = part(new THREE.BoxGeometry(0.04, 0.26, 0.03), C_BLUE, model, -0.11, 1.2, 0.09, 0); bib2.rotation.z = -0.15;
 const shL = new THREE.Group(), shR = new THREE.Group(); shL.position.set(0.21, 1.18, 0); shR.position.set(-0.21, 1.18, 0); model.add(shL, shR);
-for (const [s, sg] of [[shL, 1], [shR, -1]]) {
-  const arm = part(new THREE.CylinderGeometry(0.055, 0.05, 0.46, 8), C_PINK, s, 0, -0.23, 0); arm.rotation.z = 0.12 * sg;
-  part(new THREE.SphereGeometry(0.055, 8, 6), C_SKIN, s, 0.03 * sg, -0.48, 0);
+const elL = new THREE.Group(), elR = new THREE.Group();
+for (const [s, e, sg] of [[shL, elL, 1], [shR, elR, -1]]) {
+  s.rotation.z = 0.1 * sg;
+  part(new THREE.CylinderGeometry(0.056, 0.052, 0.25, 8), C_PINK, s, 0, -0.12, 0);
+  e.position.set(0, -0.235, 0); s.add(e);
+  part(new THREE.SphereGeometry(0.052, 8, 6), C_PINK, e, 0, 0, 0, 0);
+  part(new THREE.CylinderGeometry(0.052, 0.048, 0.22, 8), C_PINK, e, 0, -0.11, 0);
+  part(new THREE.SphereGeometry(0.055, 8, 6), C_SKIN, e, 0, -0.245, 0.005);
 }
 part(new THREE.CylinderGeometry(0.05, 0.06, 0.08, 8), C_SKIN, model, 0, 1.25, 0, 0);
 const head = new THREE.Group(); head.position.set(0, 1.42, 0); model.add(head);
@@ -1264,6 +1273,10 @@ for (const sx of [0.07, -0.07]) {
   part(new THREE.SphereGeometry(0.04, 8, 6), C_SKIN, head, sx * 2.6, -0.01, 0, 0);
 }
 const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.008, 4, 10, Math.PI), new THREE.MeshBasicMaterial({ color: '#7a2a2a' })); mouth.rotation.z = Math.PI; mouth.position.set(0, -0.08, 0.178); head.add(mouth);
+const upper = new THREE.Group(); upper.position.y = 0.74; model.add(upper);
+model.updateMatrixWorld(true);
+for (const c of model.children.slice()) if (c !== hipL && c !== hipR && c !== upper) upper.attach(c);
+model.rotation.order = 'YXZ';   // 前傾は体の向きに対して
 model.scale.setScalar(PH / 1.64);
 shadowize(model);
 
@@ -2739,7 +2752,10 @@ function step() {
         ? CTRL.walkAnimWalk * (realSpd / CTRL.walkSpeed)
         : CTRL.walkAnimWalk + (CTRL.walkAnimRun - CTRL.walkAnimWalk) * Math.min(1, (realSpd - CTRL.walkSpeed) / Math.max(0.1, CTRL.runSpeed - CTRL.walkSpeed));
       S.walkT += dt * animRate;
-    } else S.walkT = 0;
+      S.gaitP = (S.gaitP || 0) + dt * animRate;
+      S.gaitRunT = Math.min(1, Math.max(0, (realSpd - CTRL.walkSpeed) / Math.max(0.1, CTRL.runSpeed - CTRL.walkSpeed)));
+      S.gaitAmpT = Math.min(1, realSpd / 1.2);
+    } else { S.walkT = 0; S.gaitAmpT = 0; S.gaitRunT = 0; }
 
     // 歩行中はカメラがゆっくり後ろへ回り込む（手動操作直後・停止中・POV・カメラ側へ歩くときは休む）
     if (CTRL.autoFollowRate > 0 && hasInput && realSpd > CTRL.autoFollowMinMove && S.camManualT <= 0 && !povOn() && !locked) {
@@ -2760,7 +2776,7 @@ function step() {
     // ゴールに近づいたら自動で
     if (near && near.t === 'goal' && !S.done && !S.endShown) bossOrEnding();
   } else {
-    S.vx = 0; S.vy = 0; S.walkT = 0;
+    S.vx = 0; S.vy = 0; S.walkT = 0; S.gaitAmpT = 0; S.gaitRunT = 0;
     if (!S.busy) document.getElementById('prompt').style.display = 'none';
   }
   if (S.busy || S.battle) document.getElementById('prompt').style.display = 'none';
@@ -2780,12 +2796,8 @@ function step() {
   pBody.visible = S.look === '2d' && !povOn(); model.visible = S.look !== '2d' && !povOn();
   if (model.visible) {
     model.rotation.y = S.yaw + Math.PI / 2;
-    const sw = S.walkT ? Math.sin(S.walkT) : 0;
-    hipL.rotation.x = sw * 0.6; hipR.rotation.x = -sw * 0.6;
-    shL.rotation.x = -sw * 0.5; shR.rotation.x = sw * 0.5;
-    model.position.y = S.walkT ? Math.abs(Math.cos(S.walkT)) * 0.04 : Math.sin(t * 2) * 0.008;
-    head.rotation.z = S.walkT ? sw * 0.05 : Math.sin(t * 0.8) * 0.03;
-    if (S.sit) { hipL.rotation.x = hipR.rotation.x = -1.45; model.position.y = -0.26; shL.rotation.x = shR.rotation.x = -0.7; }
+    poseGait(t);
+    if (S.sit) { hipL.rotation.x = hipR.rotation.x = -1.45; kneeL.rotation.x = kneeR.rotation.x = 1.45; model.position.y = -0.26; shL.rotation.x = shR.rotation.x = -0.7; elL.rotation.x = elR.rotation.x = -0.4; upper.rotation.set(0, 0, 0); model.rotation.x = 0; }
   }
 
   // カメラ
@@ -2865,6 +2877,42 @@ function step() {
 }
 // ---- 裏技のドローン（N・H・K の同時押し・外だけ・敵は来ない・扉は使えない）----
 S.drone = false; S.alt = 0; S.vz = 0; S.land = null;
+// 歩き・走りの姿勢（膝・ひじ・前傾・上半身のひねり。走りへの切り替えと止まり方はなめらかに）
+function poseGait(t) {
+  const dt = Math.min(0.05, t - (S.gaitLast ?? t)); S.gaitLast = t;
+  const ka = 1 - Math.exp(-10 * dt), kr = 1 - Math.exp(-6 * dt);
+  S.gaitAmp = (S.gaitAmp || 0) + ((S.gaitAmpT || 0) - (S.gaitAmp || 0)) * ka;
+  S.gaitRun = (S.gaitRun || 0) + ((S.gaitRunT || 0) - (S.gaitRun || 0)) * kr;
+  const a = S.gaitAmp, k = S.gaitRun, p = S.gaitP || 0;
+  const leg = (ph) => {   // もも（＋で後ろ）と膝（＋で曲がる）
+    const sn = Math.sin(ph), cs = Math.cos(ph);
+    const thigh = sn * (0.55 + 0.4 * k) - 0.12 * k;          // 走りは前に高く
+    const swing = Math.max(0, -cs);                           // 脚を前へ振っている間
+    const back = Math.max(0, sn);                             // 後ろに残っている間
+    const knee = 0.08 + swing * (0.5 + 0.95 * k) + back * swing * 0.5 * k + 0.12 * k * Math.max(0, cs);
+    return [thigh * a, knee * a];
+  };
+  const [tl, kl] = leg(p), [tr, kr2] = leg(p + Math.PI);
+  hipL.rotation.x = tl; kneeL.rotation.x = kl; hipR.rotation.x = tr; kneeR.rotation.x = kr2;
+  const sn = Math.sin(p);
+  const armAmp = (0.45 + 0.35 * k) * a;
+  shL.rotation.x = -sn * armAmp - 0.1 * k * a; shR.rotation.x = sn * armAmp - 0.1 * k * a;
+  const elbow = -(0.25 + 1.15 * k) * Math.max(a, 0.0);
+  elL.rotation.x = elbow - Math.max(0, -sn) * 0.25 * k * a; elR.rotation.x = elbow - Math.max(0, sn) * 0.25 * k * a;
+  // 前傾・上半身のひねり・頭は前を向いたまま
+  model.rotation.x = 0.07 * k * a;
+  upper.rotation.x = (0.03 + 0.12 * k) * a;
+  upper.rotation.y = -sn * (0.07 + 0.08 * k) * a;
+  head.rotation.y = -upper.rotation.y * 0.8;
+  head.rotation.x = -upper.rotation.x * 0.6 - model.rotation.x * 0.6;
+  // 上下：低いほうの足の裏を地面に着ける（脚の長さと膝の曲がりから計算）。走りは足が入れ替わる間だけ少し浮く
+  const footY = (th, kn) => 0.74 - 0.33 * Math.cos(th) - 0.395 * Math.cos(th + kn);
+  const ground = Math.min(footY(tl, kl), footY(tr, kr2)) - 0.015;
+  const idle = Math.sin(t * 2) * 0.008 * (1 - a);
+  const flight = k * a * 0.05 * Math.max(0, Math.abs(sn) - 0.35);
+  model.position.y = (idle - ground * Math.cos(model.rotation.x) + flight) * (PH / 1.64);
+  head.rotation.z = a * sn * 0.04 * (1 - k) + (1 - a) * Math.sin(t * 0.8) * 0.03;
+}
 const droneGrp = new THREE.Group(); droneGrp.visible = false; player.add(droneGrp);
 const ROTORS = [];
 {
