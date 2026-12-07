@@ -77,6 +77,11 @@ body.onview #place,body.onview #mm,body.onview #stats,body.onview #date{visibili
 #title .logo em{font-style:normal;color:var(--yellow)}
 #title .sub{margin-top:22px;background:var(--yellow);color:var(--navy);font-weight:900;font-size:min(5vw,24px);padding:4px 22px;transform:skewX(-10deg);border:3px solid var(--ink)}
 #title .press{margin-top:48px;font-family:"Dela Gothic One";font-size:22px;letter-spacing:.2em;animation:blink 1s infinite steps(2)}
+#helpHint{left:16px;top:76px;background:rgba(11,16,32,.85);border:3px solid var(--yellow);color:#fff;font-weight:900;font-size:15px;padding:4px 12px;transform:skewX(-10deg);box-shadow:4px 4px 0 rgba(0,0,0,.45);pointer-events:auto;cursor:pointer}
+#helpHint kbd,#title .howto kbd{background:var(--yellow);color:var(--navy);border-radius:4px;padding:0 6px;font-family:inherit}
+#povMark{left:50%;top:50%;width:10px;height:10px;margin:-5px 0 0 -5px;border:2px solid #fff;border-radius:50%;box-shadow:0 0 0 1px #000;display:none}
+body.pov #povMark{display:block}
+#title .howto{margin-top:18px;font-size:20px;font-weight:900;background:rgba(11,16,32,.8);border:3px solid var(--yellow);padding:6px 18px;transform:skewX(-10deg)}
 #title .note{position:absolute;bottom:18px;font-size:12px;opacity:.7;text-align:center;line-height:1.7;padding:0 16px}
 #title .stripe{position:absolute;left:-10%;width:120%;height:26px;background:repeating-linear-gradient(90deg,var(--yellow) 0 40px,var(--ink) 40px 80px);opacity:.9}
 @keyframes blink{50%{opacity:0}}
@@ -192,6 +197,7 @@ body.onview #place,body.onview #mm,body.onview #stats,body.onview #date{visibili
   #stats{top:150px;right:10px}
   #date{display:none}
   #place{left:10px;top:10px}
+  #helpHint{left:10px;top:64px}
   #place .fl{font-size:20px}#place .nm{font-size:15px;min-width:80px}
   #talk .por{height:190px}
   #talk .box{font-size:16px;bottom:12px;min-height:110px;padding:22px 16px 14px}
@@ -212,6 +218,8 @@ body.onview #place,body.onview #mm,body.onview #stats,body.onview #date{visibili
 <div id="fogfx"></div>
 
 <div id="place" class="hud"><div class="fl"><span id="plF">3F</span></div><div class="nm"><span id="plN">外</span></div></div>
+<div id="helpHint" class="hud">？ 操作説明 <kbd>H</kbd></div>
+<div id="povMark" class="hud"></div>
 <div id="date" class="hud"><span class="d">12/5</span><span class="w">FRI ／ 晴れ</span></div>
 <div id="mm" class="hud"><canvas id="mmc" width="400" height="400" style="width:100%;height:100%"></canvas></div>
 <div id="stats" class="hud">
@@ -247,7 +255,7 @@ body.onview #place,body.onview #mm,body.onview #stats,body.onview #date{visibili
 <div id="mapbig"><div class="cap" id="mapCap">4F</div><canvas id="mapc"></canvas></div>
 
 <div id="pad"><div class="k" id="padk"></div></div>
-<div id="btns"><div id="bAct">調べる</div><div id="bDash" class="dash">ダッシュ</div><div id="bMap" class="dash" style="width:58px;height:58px;font-size:13px;align-self:flex-end">地図</div></div>
+<div id="btns"><div id="bAct">調べる</div><div id="bDash" class="dash">ダッシュ</div><div id="bPov" class="dash" style="width:58px;height:58px;font-size:13px;align-self:flex-end">目線</div><div id="bMap" class="dash" style="width:58px;height:58px;font-size:13px;align-self:flex-end">地図</div></div>
 
 <div id="pause">
   <div class="pan">
@@ -256,6 +264,7 @@ body.onview #place,body.onview #mm,body.onview #stats,body.onview #date{visibili
       <tr><td>W A S D ／ 矢印</td><td>歩く（Shift で走る。矢印のときは D を押しながらでも走る）</td></tr>
       <tr><td>マウスでドラッグ ／ Q・R</td><td>カメラを回す（ホイールで寄る・引く）</td></tr>
       <tr><td>Z ／ X</td><td>外にいるとき：見上げる ／ 見下ろす（マウスなら上へドラッグで見上げる）</td></tr>
+      <tr><td>V</td><td>POV（自分の目線）に切り替え。POV ではドラッグ・Z／X で真上近くまで見上げられる</td></tr>
       <tr><td>E ／ Space ／ Enter</td><td>調べる・話す・エレベーター</td></tr>
       <tr><td>M</td><td>地図を大きく</td></tr>
       <tr><td>F</td><td>霧のモード</td></tr>
@@ -263,7 +272,7 @@ body.onview #place,body.onview #mm,body.onview #stats,body.onview #date{visibili
       <tr><td>1 ／ 2 ／ 3</td><td>副調整室のスイッチング（カメラを切り替える）</td></tr>
       <tr><td>B</td><td>BGM のオン・オフ</td></tr>
       <tr><td>G ／ T</td><td>高画質のオン・オフ ／ 昼と夕方の切り替え</td></tr>
-      <tr><td>Esc</td><td>この画面</td></tr>
+      <tr><td>H</td><td>この画面（もう一度 H か Esc で閉じる）</td></tr>
     </table>
     <label><input type="checkbox" id="opt2d"> 生活者を 2D の絵で出す（ふだんは 3D モデル）</label>
     <label><input type="checkbox" id="optFog"> 霧のモード（黄色い霧の中を歩く）</label>
@@ -282,7 +291,8 @@ body.onview #place,body.onview #mm,body.onview #stats,body.onview #date{visibili
   <div class="logo">潜入！<em>情報棟</em></div>
   <div class="sub">生活者の探検ファイル</div>
   <div class="press" id="press">PRESS ENTER</div>
-  <div class="note">外観のイメージとこれまでのNHKの公開情報・独自取材をもとに再現したCGです。会話はすべて創作です。<br><span class="cred">地図・街並み：国土交通省 PLATEAU（CC BY 4.0）／© OpenStreetMap contributors（ODbL）<br>一部の絵は画像生成 AI（MiniMax）で作成</span><br>WASD で歩く ／ マウスでカメラ ／ E で調べる ／ C で 3D ⇔ 2D ／ Esc で操作説明</div>
+  <div class="howto" id="howto">操作がわからなくなったら、いつでも <kbd>H</kbd> で操作説明</div>
+  <div class="note">外観のイメージとこれまでのNHKの公開情報・独自取材をもとに再現したCGです。会話はすべて創作です。<br><span class="cred">地図・街並み：国土交通省 PLATEAU（CC BY 4.0）／© OpenStreetMap contributors（ODbL）<br>一部の絵は画像生成 AI（MiniMax）で作成</span><br>WASD で歩く ／ マウスでカメラ ／ E で調べる ／ C で 3D ⇔ 2D ／ H で操作説明</div>
 </div>
 <div id="loading">読み込み中…</div>
 
@@ -1394,6 +1404,7 @@ const OPENING = [
   ['生活者', 'kangae', '受信料で建てたって聞いたけど、中はどうなってるのかしら。'],
   ['影', 'kage_ude', '取材メモが 8 枚、どこかに落ちている。全部集めて、屋上まで来い。'],
   ['影', 'kage_point', '入口は西と東に一つずつ。黄色い枠の前で［E］だ。上の階へはエレベーターを使え。'],
+  ['影', 'kage_te', '操作に迷ったら {HELP} だ。いつでも操作説明が出る。'],
   ['生活者', 'smile', 'よーし、潜入取材ね！'],
 ];
 
@@ -1401,17 +1412,20 @@ const OPENING = [
 const keys = {};
 // カメラの上下：外にいるときだけ 0.12 より下（見上げ）まで行ける
 const PITCH_LOW = -0.75;
+// POV（自分の目線）：見上げは約85°まで・見下ろしは約70°まで
+function clampPov(p) { return Math.max(-1.2, Math.min(1.48, p)); }
+function togglePov() { S.pov = !S.pov; if (S.pov) S.povPitch = 0.12; document.body.classList.toggle('pov', S.pov); }
 function clampPitch(p) { return Math.max(S.outdoors && !S.sp ? PITCH_LOW : 0.12, Math.min(1.25, p)); }
 addEventListener('keydown', e => {
-  if (e.repeat && ['KeyE', 'Space', 'Enter', 'Escape', 'KeyM', 'KeyF'].includes(e.code)) return;
+  if (e.repeat && ['KeyE', 'Space', 'Enter', 'Escape', 'KeyH', 'KeyV', 'KeyM', 'KeyF'].includes(e.code)) return;
   keys[e.code] = true; onKey(e);
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
 let drag = null;
 canvas.addEventListener('pointerdown', e => { if (e.pointerType === 'touch') return; drag = { x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); });
-canvas.addEventListener('pointermove', e => { if (!drag) return; S.camYaw += (e.clientX - drag.x) * 0.006; S.camPitch = clampPitch(S.camPitch + (e.clientY - drag.y) * 0.004); drag = { x: e.clientX, y: e.clientY }; });
+canvas.addEventListener('pointermove', e => { if (!drag) return; if (S.pov) { S.camYaw -= (e.clientX - drag.x) * 0.005; S.povPitch = clampPov(S.povPitch - (e.clientY - drag.y) * 0.005); } else { S.camYaw += (e.clientX - drag.x) * 0.006; S.camPitch = clampPitch(S.camPitch + (e.clientY - drag.y) * 0.004); } drag = { x: e.clientX, y: e.clientY }; });
 canvas.addEventListener('pointerup', () => { drag = null; });
-canvas.addEventListener('wheel', e => { S.camDist = Math.max(3.5, Math.min(24, S.camDist * (1 + Math.sign(e.deltaY) * 0.1))); }, { passive: true });
+canvas.addEventListener('wheel', e => { if (S.pov) return; S.camDist = Math.max(3.5, Math.min(24, S.camDist * (1 + Math.sign(e.deltaY) * 0.1))); }, { passive: true });
 
 // スマホ
 const isTouch = matchMedia('(pointer:coarse)').matches;
@@ -1426,9 +1440,10 @@ if (isTouch) {
   document.getElementById('bAct').addEventListener('pointerdown', () => act());
   const bd = document.getElementById('bDash'); bd.addEventListener('pointerdown', () => pad.dash = true); bd.addEventListener('pointerup', () => pad.dash = false);
   document.getElementById('bMap').addEventListener('pointerdown', () => toggleMap());
+  document.getElementById('bPov').addEventListener('pointerdown', () => togglePov());
   let tc = null;
   canvas.addEventListener('pointerdown', e => { if (e.pointerType === 'touch') { tc = { id: e.pointerId, x: e.clientX, y: e.clientY }; } });
-  canvas.addEventListener('pointermove', e => { if (tc && e.pointerId === tc.id) { S.camYaw += (e.clientX - tc.x) * 0.008; S.camPitch = clampPitch(S.camPitch + (e.clientY - tc.y) * 0.005); tc.x = e.clientX; tc.y = e.clientY; } });
+  canvas.addEventListener('pointermove', e => { if (tc && e.pointerId === tc.id) { if (S.pov) { S.camYaw -= (e.clientX - tc.x) * 0.007; S.povPitch = clampPov(S.povPitch - (e.clientY - tc.y) * 0.007); } else { S.camYaw += (e.clientX - tc.x) * 0.008; S.camPitch = clampPitch(S.camPitch + (e.clientY - tc.y) * 0.005); } tc.x = e.clientX; tc.y = e.clientY; } });
   canvas.addEventListener('pointerup', e => { if (tc && e.pointerId === tc.id) tc = null; });
 }
 talkEl.addEventListener('pointerdown', () => nextLine());
@@ -1441,7 +1456,10 @@ function onKey(e) {
   if (e.code === 'KeyB') { BGM.on = !BGM.on; document.getElementById('optBgm').checked = BGM.on; return; }
   if (e.code === 'KeyG') { setQuality(!Q.hi); return; }
   if (e.code === 'KeyT') { Q.eve = !Q.eve; applyTOD(); return; }
-  if (e.code === 'Escape') { if (menu) return closeMenu(); if (mapOpen) return toggleMap(); togglePause(); return; }
+  if (e.code === 'KeyV' && !menu && !paused) { togglePov(); return; }
+  // 操作説明は H（Help）。Esc は開いている画面を閉じるだけ
+  if (e.code === 'KeyH') { if (menu) closeMenu(); if (mapOpen) toggleMap(); togglePause(); return; }
+  if (e.code === 'Escape') { if (menu) return closeMenu(); if (mapOpen) return toggleMap(); if (paused) togglePause(); return; }
   if (paused) return;
   if (menu) {
     if (['ArrowUp', 'KeyW'].includes(e.code)) moveSel(-1);
@@ -1459,6 +1477,12 @@ function onKey(e) {
 let paused = false;
 function togglePause() { paused = !paused; document.getElementById('pause').style.display = paused ? 'flex' : 'none'; }
 document.getElementById('btnResume').onclick = () => togglePause();
+// 左上の「？ 操作説明」：押すと操作説明（ひと休み）を開く・スマホは Esc が無いので文言を替える
+document.getElementById('helpHint').addEventListener('pointerdown', e => { e.stopPropagation(); if (started && !S.battle && !menu) togglePause(); });
+if (isTouch) {
+  document.getElementById('helpHint').innerHTML = '？ 操作説明';
+  document.getElementById('howto').innerHTML = '操作がわからなくなったら、いつでも左上の <kbd>？</kbd> で操作説明';
+}
 document.getElementById('optFog').onchange = e => { S.fog = e.target.checked; setSky(); };
 document.getElementById('opt2d').onchange = e => { S.look = e.target.checked ? '2d' : '3d'; };
 document.getElementById('optBgm').onchange = e => { BGM.on = e.target.checked; };
@@ -2403,7 +2427,8 @@ function step() {
     const arrows = keys.ArrowUp || keys.ArrowDown || keys.ArrowLeft || keys.ArrowRight;
     if (keys.KeyA || keys.ArrowLeft) mx -= 1; if ((keys.KeyD && !arrows) || keys.ArrowRight) mx += 1;
     if (keys.KeyQ) S.camYaw -= 1.8 * dt; if (keys.KeyR) S.camYaw += 1.8 * dt;
-    if (keys.KeyZ) S.camPitch = clampPitch(S.camPitch - 0.9 * dt); if (keys.KeyX) S.camPitch = clampPitch(S.camPitch + 0.9 * dt);
+    if (S.pov) { if (keys.KeyZ) S.povPitch = clampPov(S.povPitch + 1.1 * dt); if (keys.KeyX) S.povPitch = clampPov(S.povPitch - 1.1 * dt); }
+    else { if (keys.KeyZ) S.camPitch = clampPitch(S.camPitch - 0.9 * dt); if (keys.KeyX) S.camPitch = clampPitch(S.camPitch + 0.9 * dt); }
     if (pad.id !== null) { mx += pad.x; my -= pad.y; }
     const mag = S.view || SWG.active ? 0 : Math.min(1, Math.hypot(mx, my));
     if (mag > 0.08) {
@@ -2440,7 +2465,7 @@ function step() {
   pBody.rotation.y = -faceYaw - Math.PI / 2;
   pBody.rotation.z = S.walkT ? Math.sin(S.walkT) * 0.06 : 0;
   pBody.scale.x = Math.abs(pBody.scale.x) * S.face;
-  pBody.visible = S.look === '2d'; model.visible = S.look !== '2d';
+  pBody.visible = S.look === '2d' && !S.pov; model.visible = S.look !== '2d' && !S.pov;
   if (model.visible) {
     model.rotation.y = S.yaw + Math.PI / 2;
     const sw = S.walkT ? Math.sin(S.walkT) : 0;
@@ -2453,7 +2478,7 @@ function step() {
 
   // カメラ
   const target = V(S.x, S.y, z + 1.25); CUT.value = 0;
-  const fovWant = S.view && S.view.fov ? S.view.fov : 52;
+  const fovWant = S.view && S.view.fov ? S.view.fov : (S.pov && !S.sp ? 72 : 52);
   document.body.classList.toggle('onview', !!(S.view && (S.view.tv || S.view.vf)));
   document.body.classList.toggle('talking', talkEl.style.display === 'block');
   if (camera.fov !== fovWant) { camera.fov = fovWant; camera.updateProjectionMatrix(); }
@@ -2471,6 +2496,12 @@ function step() {
     camPos.lerp(want, Math.min(1, dt * 8)); camLook.lerp(target, Math.min(1, dt * 10));
     if (camPos.distanceTo(want) > 8) { camPos.copy(want); camLook.copy(target); }
     camera.position.copy(camPos); camera.lookAt(camLook);
+  } else if (S.pov) {
+    // POV：目の高さから、向いている方（camYaw の反対）を見る
+    const eye = V(S.x, S.y, z + 1.55), fwd = S.camYaw + Math.PI, cp = Math.cos(S.povPitch);
+    camPos.copy(eye); camLook.copy(eye).add(new THREE.Vector3(Math.cos(fwd) * cp, Math.sin(S.povPitch), -Math.sin(fwd) * cp));
+    camera.position.copy(camPos); camera.lookAt(camLook);
+    CUT.value = 2.5;
   } else {
   let dist = S.camDist;
   // 建物の中は 3m の壁の陰に入らないよう、見下ろす角度に下限を設ける
@@ -2551,7 +2582,7 @@ function start() {
   camPos.copy(camera.position); camLook.copy(V(S.x, S.y, D.ground_z));
   S.t0 = performance.now(); S.busy = false; drawStatus();
   renderer.setAnimationLoop(step);
-  setTimeout(() => say(OPENING), 700);
+  setTimeout(() => say(OPENING.map(l => l[2].includes('{HELP}') ? [l[0], l[1], l[2].replace('{HELP}', isTouch ? '左上の［？ 操作説明］' : '［H］')] : l)), 700);
 }
 document.querySelectorAll('#swbtns div').forEach(d => d.addEventListener('pointerdown', () => swPress(+d.dataset.n)));
 window.__game = { scene, Q, setQuality, applyTOD, P, EN, ENEMIES, BGM, startBattle, bossOrEnding, get B() { return B; }, S, D, FL, SP, ONAIR, enterSp, exitSp, swPress, get SWG() { return SWG; }, enterFloor, walkable, roomAt, renderer, camera, teleport: (fn, x, y) => { S.outdoors = false; enterFloor(fn); S.x = x; S.y = y; S.roomNow = -2; } };
