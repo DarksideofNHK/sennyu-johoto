@@ -888,6 +888,18 @@ if (D.campus && D.campus.length) {
     put('fascia', box(wx + 7.8, 143.3, G0 + 4.4, wx + 8.2, 162.7, G0 + 5.1));
     put('concrete', box(wx, 144, G0 - 0.2, wx + 6, 162, G0 + 0.12));
   }
+  // 塔（ガラスの棟）の通用口「4通」（2026-12-07・ユーザー「ガラスの放送センターの方にも同じような通用口（4通）がある」）。
+  // 塔の東の面（x≈−42.57・同じ広場に面する）に、玄関より小さいガラスの入口と庇。どの面・どこかは見当
+  {
+    const wx = -42.57, ya = 178, yb = 186, zt = G0 + 3.2;
+    put('lobby', box(wx - 0.3, ya, G0, wx + 0.35, yb, zt));
+    for (let y = ya; y <= yb + 0.01; y += 2) put('metal', box(wx + 0.3, y - 0.07, G0, wx + 0.5, y + 0.07, zt));
+    put('metal', box(wx + 0.3, ya, G0 + 2.3, wx + 0.5, yb, G0 + 2.42));
+    put('metal', box(wx + 0.3, ya, zt - 0.12, wx + 0.5, yb, zt + 0.1));
+    put('white', box(wx, 176.5, G0 + 3.6, wx + 4.5, 187.5, G0 + 4.0));
+    put('fascia', box(wx + 4.3, 176.3, G0 + 3.5, wx + 4.7, 187.7, G0 + 4.1));
+    put('concrete', box(wx, 177, G0 - 0.2, wx + 3.5, 187, G0 + 0.12));
+  }
   const MK = { tower: MAT_OUT.tower, concrete: MAT_OUT.concrete, grid: MAT_OUT.grid, nhk: MAT_OUT.nhk, tile: MAT_OUT.tile, lobby: MAT_OUT.lobby, fascia: MAT_OUT.fascia, roof: MAT_OUT.roof, roofGreen: MAT_OUT.roofGreen, hallRoof: MAT_OUT.hallRoof, white: MAT_OUT.white, metal: MAT_OUT.metal, dish: MAT_OUT.dish, red: MAT_OUT.red };
   for (const k in add) {
     const gs = add[k].map(g => g.index ? g.toNonIndexed() : g);
@@ -1635,9 +1647,9 @@ function transition(label, mid) {
 let bannerT = null;
 function updatePlace() {
   // 外で本館の正面玄関の前（庇のあたり）にいるときは名前を出す
-  const r = S.outdoors ? (Math.abs(S.x + 36) < 9 && Math.abs(S.y - 153) < 12 ? -3 : -1) : roomAt(S.f, S.x, S.y);
+  const r = S.outdoors ? (Math.abs(S.x + 36) < 9 && Math.abs(S.y - 153) < 12 ? -3 : Math.abs(S.x + 37) < 7 && Math.abs(S.y - 182) < 8 ? -4 : -1) : roomAt(S.f, S.x, S.y);
   if (r === S.roomNow) return; S.roomNow = r;
-  let name = S.outdoors ? (r === -3 ? '本館の正面玄関' : '情報棟の外') : '';
+  let name = S.outdoors ? (r === -3 ? '本館の正面玄関' : r === -4 ? '塔の通用口（4通）' : '情報棟の外') : '';
   if (r >= 0) { const R = D.rooms[r]; name = R.n; }
   document.getElementById('plF').textContent = S.outdoors ? '外' : S.f;
   if (name) document.getElementById('plN').textContent = name;
