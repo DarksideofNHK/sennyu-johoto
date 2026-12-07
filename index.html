@@ -19,6 +19,9 @@ body.talking #tv .lt,body.talking #tv .tick{display:none}
 body.onview #place,body.onview #mm,body.onview #stats,body.onview #date{visibility:hidden}
 /* 左上：階＋場所名 */
 #place{left:16px;top:16px;display:flex;align-items:stretch;transform:skewX(-10deg);filter:drop-shadow(3px 3px 0 rgba(0,0,0,.55))}
+#drone{left:50%;top:72px;transform:translateX(-50%) skewX(-10deg);background:#d8342b;color:#fff;font-weight:900;font-size:19px;padding:6px 18px;border:3px solid var(--ink);display:none;box-shadow:5px 5px 0 rgba(0,0,0,.45);text-align:center;white-space:nowrap}
+#drone>span{display:inline-block;transform:skewX(10deg)}
+#drone small{display:block;font-size:13px;font-weight:700;opacity:.95}
 #place .fl{background:var(--yellow);color:var(--navy);font-family:"Dela Gothic One";font-size:26px;padding:4px 14px 2px;border:3px solid var(--ink)}
 #place .nm{background:var(--navy);color:#fff;font-weight:900;font-size:20px;padding:7px 16px 4px;border:3px solid var(--ink);border-left:none;min-width:120px;display:flex;align-items:center}
 #place .nm span{transform:skewX(10deg);display:inline-block}
@@ -217,6 +220,7 @@ body.pov #povMark{display:block}
 <div id="vign"></div>
 <div id="fogfx"></div>
 
+<div id="drone" class="hud"></div>
 <div id="place" class="hud"><div class="fl"><span id="plF">3F</span></div><div class="nm"><span id="plN">外</span></div></div>
 <div id="helpHint" class="hud">？ 操作説明 <kbd>H</kbd></div>
 <div id="povMark" class="hud"></div>
@@ -262,9 +266,9 @@ body.pov #povMark{display:block}
     <h2>ひと休み</h2>
     <table>
       <tr><td>W A S D ／ 矢印</td><td>歩く（Shift で走る。矢印のときは D を押しながらでも走る）</td></tr>
-      <tr><td>マウスでドラッグ ／ Q・R</td><td>カメラを回す（ホイールで寄る・引く）</td></tr>
-      <tr><td>Z ／ X</td><td>外にいるとき：見上げる ／ 見下ろす（マウスなら上へドラッグで見上げる）</td></tr>
-      <tr><td>V</td><td>POV（自分の目線）に切り替え。POV ではドラッグ・Z／X で真上近くまで見上げられる</td></tr>
+      <tr><td>左・右ドラッグ ／ Q・R</td><td>カメラを回す・歩くと後ろへ回り込む（ホイールで寄る・引く／スマホは右半分）</td></tr>
+      <tr><td>Z ／ X</td><td>外にいるとき：見上げる ／ 見下ろす（上へドラッグでも見上げる）</td></tr>
+      <tr><td>V</td><td>POV（自分の目線）に切り替え（ドラッグ・Z／X で真上近くまで見上げられる）</td></tr>
       <tr><td>E ／ Space ／ Enter</td><td>調べる・話す・エレベーター</td></tr>
       <tr><td>M</td><td>地図を大きく</td></tr>
       <tr><td>F</td><td>霧のモード</td></tr>
@@ -273,6 +277,7 @@ body.pov #povMark{display:block}
       <tr><td>B</td><td>BGM のオン・オフ</td></tr>
       <tr><td>G ／ T</td><td>高画質のオン・オフ ／ 昼と夕方の切り替え</td></tr>
       <tr><td>H</td><td>この画面（もう一度 H か Esc で閉じる）</td></tr>
+      <tr><td>？？？</td><td>裏技：外で、ある3文字を同時に押すと……</td></tr>
     </table>
     <label><input type="checkbox" id="opt2d"> 生活者を 2D の絵で出す（ふだんは 3D モデル）</label>
     <label><input type="checkbox" id="optFog"> 霧のモード（黄色い霧の中を歩く）</label>
@@ -283,7 +288,6 @@ body.pov #povMark{display:block}
     <div class="small">歩き回る集金人や職員に触れると言い合いの勝負になります（↑↓で選んで E）。弱点を突くともう一度動けます。屋上では会長が待っています。<br>外観のイメージとこれまでのNHKの公開情報・独自取材をもとに再現したCGです。部屋の並び・階の数・高さは実際と違うことがあります。<br>会話はすべて創作です。<br><span class="cred">地図・街並み：国土交通省 PLATEAU（CC BY 4.0）／© OpenStreetMap contributors（ODbL）<br>一部の絵は画像生成 AI（MiniMax）で作成</span></div>
   </div>
 </div>
-
 <div id="result"><div class="pan"><h2>取材完了！</h2><p id="rs1"></p><p id="rs2"></p><p id="rs3"></p><p id="rs4"></p><button id="btnCont">このまま探検をつづける</button></div></div>
 
 <div id="title">
@@ -325,6 +329,27 @@ const cellIdx = (x, y) => {
   return i * GW + j;
 };
 const walkable = (f, x, y) => { const k = cellIdx(x, y); return k >= 0 && FL[f].walkMask[k] === 1; };
+const walkableBase = walkable;
+// 外のカメラ用：建物の屋根の高さの地図（街並み・放送センターのほかの棟・情報棟）。0 は建物なし
+const OBS = new Float32Array(GW * GH), OBB = new Float32Array(GW * GH).fill(1e9);   // 屋根の高さ・下端（せり出しの下は空いている）
+{
+  const inPoly = (x, y, P) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const xi = P[i][0], yi = P[i][1], xj = P[j][0], yj = P[j][1]; if (((yi > y) !== (yj > y)) && (x < (xj - xi) * (y - yi) / (yj - yi) + xi)) c = !c; } return c; };
+  const fill = (P, top, bot = D.ground_z) => {
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const q of P) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); }
+    const j0 = Math.max(0, Math.floor((x0 - G.x0) / RES)), j1 = Math.min(GW - 1, Math.floor((x1 - G.x0) / RES));
+    const i0 = Math.max(0, Math.floor((y0 - G.y0) / RES)), i1 = Math.min(GH - 1, Math.floor((y1 - G.y0) / RES));
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
+      const k = i * GW + j; if (OBS[k] >= top && OBB[k] <= bot) continue;
+      if (inPoly(G.x0 + (j + 0.5) * RES, G.y0 + (i + 0.5) * RES, P)) { if (top > OBS[k]) OBS[k] = top; if (bot < OBB[k]) OBB[k] = bot; }
+    }
+  };
+  for (const b of D.context || []) fill(b.p, D.ground_z + b.h);
+  for (const q of D.campus || []) if (q.k !== 'antenna' && q.top > D.ground_z + 0.5 && q.p.length >= 3) fill(q.p, q.top);
+  for (const f of D.floors) if (f.z + f.h > D.ground_z + 0.1) for (const sl of f.slabs || []) for (const t of sl.i) fill(t.map(i => sl.v[i]), f.z + f.h, Math.max(D.ground_z, f.z));
+}
+let OUTM = null;   // 外から歩いて行ける地面（入口と出発点からの塗りつぶし）
+const outMask = () => OUTM || (OUTM = reachMask('3F', D.entrances.map(e => e.out).concat([[D.start.x, D.start.y]])));
+const camBlockedOut = (x, y, h) => { const k = cellIdx(x, y); return k >= 0 && OBS[k] > h - 0.3 && outMask()[k] !== 1; };
 const roomAt = (f, x, y) => { const k = cellIdx(x, y); return k >= 0 ? FL[f].roomMask[k] - 1 : -1; };
 
 // ============ 描画の土台（2026-12-05 夜：影・空・光のにじみ・時刻） ============
@@ -1433,25 +1458,196 @@ const OPENING = [
 ];
 
 // ============ 入力 ============
+// 操作まわりの定数（数値の調整・機能のオン／オフはここだけで完結）
+const CTRL = {
+  // 移動
+  walkSpeed: 4.2,          // 歩きの最高速（m/秒）
+  runSpeed: 7.5,           // 走りの最高速（m/秒）
+  accel: 26,               // 歩き出し・加速の速さ（m/秒²。大きいほどキビキビ）
+  decel: 42,               // 停止・切り返しの減速の速さ（m/秒²。大きいほどピタッと止まる）
+  turnRate: 10,            // 体の向きが進行方向へ回る速さ（大きいほど即座に向く）
+  inputDeadzone: 0.08,     // スティック入力のあそび（これ未満は停止扱い）
+  walkAnimWalk: 10,        // 歩き時の足振りアニメの速さ
+  walkAnimRun: 15,         // 走り時の足振りアニメの速さ
+
+  // キーボードでのカメラ操作
+  keyYawSpeed: 1.8,        // Q／R でカメラを左右に回す速さ（rad/秒）
+  keyPitchSpeed: 0.9,      // Z／X で三人称の上下角を変える速さ（rad/秒）
+  keyPovPitchSpeed: 1.1,   // Z／X で POV の上下角を変える速さ（rad/秒）
+
+  // マウスでのカメラ操作
+  mouseYaw: 0.0055,        // マウスドラッグ左右の感度・三人称（rad/px）
+  mousePitch: 0.004,       // マウスドラッグ上下の感度・三人称（rad/px）
+  mousePovYaw: 0.005,      // マウスドラッグ左右の感度・POV（rad/px）
+  mousePovPitch: 0.005,    // マウスドラッグ上下の感度・POV（rad/px）
+  invertX: 1,              // 左右ドラッグの向き（1＝標準、-1＝反転）
+  invertY: 1,              // 上下ドラッグの向き（1＝標準、-1＝反転）
+
+  // スマホでのカメラ操作
+  touchYaw: 0.0075,        // タッチドラッグ左右の感度・三人称（rad/px）
+  touchPitch: 0.005,       // タッチドラッグ上下の感度・三人称（rad/px）
+  touchPovYaw: 0.0065,     // タッチドラッグ左右の感度・POV（rad/px）
+  touchPovPitch: 0.0065,   // タッチドラッグ上下の感度・POV（rad/px）
+  touchAreaRatio: 0.5,     // スマホでカメラドラッグに反応する画面右側の幅の割合（0.5＝右半分）
+
+  // ズーム（距離）
+  camDistMin: 3.5,         // カメラの最小距離（m）
+  camDistMax: 24,          // カメラの最大距離（m）
+  zoomStep: 0.12,          // ホイール1目盛りでの寄り引き倍率
+  zoomSmooth: 12,          // 寄り引きの滑らかさ（大きいほど素早く追従）
+
+  // 上下角度の範囲
+  pitchLow: -0.75,         // 外で見上げるときの下限（rad）
+  pitchMin: 0.12,          // 通常（見上げなし）の下限（rad）
+  pitchMax: 1.25,          // 見下ろしの上限（rad）
+  indoorPitchMin: 0.82,    // 建物の中の見下ろし下限（壁の陰を避ける、rad）
+  povPitchMin: -1.2,       // POV の見下ろし下限（約-70°、rad）
+  povPitchMax: 1.48,       // POV の見上げ上限（約+85°、rad）
+  povInitPitch: 0.12,      // POV 切り替え時の初期上下角（rad）
+
+  // 歩行中のカメラ自動回り込み
+  autoFollowRate: 1.6,     // 歩いているとき背中側へ回り込む強さ（0 で無効）
+  autoFollowDelay: 1.5,    // 手動でカメラを回したあと回り込みを休む時間（秒）
+  autoFollowMinMove: 0.35, // 自動回り込みが働く最低移動速度（m/秒）
+  autoFollowBackLimit: 2.55, // 手前（カメラ側）へ歩いてくるとき回り込みを抑える角度しきい値（rad、約146°）
+
+  // カメラの追従と壁よけ
+  camPosSmooth: 10,        // 三人称カメラ位置の追従の速さ
+  camLookSmooth: 12,       // 三人称カメラ注視点の追従の速さ
+  camPullInSmooth: 24,     // 壁に当たったとき手前へ寄せる速さ（めり込み防止のため速め）
+  camPullOutSmooth: 8,     // 壁から離れたとき元の距離へ戻す速さ（ガタつき防止）
+  outWallStep: 0.4,        // 外の建物めり込み判定の刻み幅（m。大きいほど軽い）
+  outWallMargin: 0.45,     // 外の壁からカメラを離す余裕（m）
+  outWallMinDist: 1.4,     // 外の壁よけで近づける最小距離（m）
+  inWallStep: 0.25,        // 建物内の壁よけ判定の刻み幅（m）
+  inWallMargin: 0.3,       // 建物内の壁からカメラを離す余裕（m）
+  inWallMinDist: 2.2,      // 建物内の壁よけで近づける最小距離（m）
+
+  // 壁すべり
+  moveStep: 0.08,          // 移動当たり判定の刻み幅（m）
+  slideStepDeg: 15,        // 壁に当たったとき滑る方向を探す角度の刻み（度）
+  slideMaxDeg: 75,         // 壁に沿って滑りを許可する最大角度（度）
+};
+
+// 移動・カメラ補間用の状態を S に追加
+S.vx = 0; S.vy = 0;
+S.camManualT = 0;
+S.camDistTarget = S.camDist;
+S.camDistLast = S.camDist;
+S.camCurDist = S.camDist;
+
+function wrapAngle(a) { return Math.atan2(Math.sin(a), Math.cos(a)); }
+function markManualCam() { S.camManualT = CTRL.autoFollowDelay; }
+
+// カメラからプレイヤーへの線上で歩けない場所（壁・建物）があれば手前に寄せる
+// 外（baseZ を渡したとき）は、建物の屋根より低いところだけを壁とみなす（広場・植え込みの縁では寄せない）
+function clipCamDist(maxDist, pitch, step, margin, minDist, baseZ) {
+  const cx = Math.cos(S.camYaw) * Math.cos(pitch);
+  const cy = Math.sin(S.camYaw) * Math.cos(pitch);
+  const sz = Math.sin(pitch);
+  const walkable = baseZ === undefined ? walkableBase : (f, x, y, d) => !camBlockedOut(x, y, baseZ + sz * d);
+  let prev = 0;
+  for (let d = step; d < maxDist; d += step) {
+    if (!walkable(S.f, S.x + cx * d, S.y + cy * d, d)) {
+      let lo = prev, hi = d;
+      for (let k = 0; k < 3; k++) {
+        const mid = (lo + hi) * 0.5;
+        if (walkable(S.f, S.x + cx * mid, S.y + cy * mid, mid)) lo = mid; else hi = mid;
+      }
+      return { dist: Math.min(maxDist, Math.max(minDist, lo - margin)), hit: true };
+    }
+    prev = d;
+  }
+  if (!walkable(S.f, S.x + cx * maxDist, S.y + cy * maxDist, maxDist)) {
+    let lo = prev, hi = maxDist;
+    for (let k = 0; k < 3; k++) {
+      const mid = (lo + hi) * 0.5;
+      if (walkable(S.f, S.x + cx * mid, S.y + cy * mid, mid)) lo = mid; else hi = mid;
+    }
+    return { dist: Math.min(maxDist, Math.max(minDist, lo - margin)), hit: true };
+  }
+  return { dist: maxDist, hit: false };
+}
+
 const keys = {};
 // カメラの上下：外にいるときだけ 0.12 より下（見上げ）まで行ける
-const PITCH_LOW = -0.75;
+const PITCH_LOW = CTRL.pitchLow;
 // POV（自分の目線）：見上げは約85°まで・見下ろしは約70°まで
-function clampPov(p) { return Math.max(-1.2, Math.min(1.48, p)); }
+function clampPov(p) { return Math.max(CTRL.povPitchMin, Math.min(CTRL.povPitchMax, p)); }
 // POV が効いているのは、ふつうに歩いている間だけ（スタジオなどの場面・中継の画面では三人称）
 function povOn() { return !!S.pov && !S.sp && !S.view; }
-function togglePov() { S.pov = !S.pov; if (S.pov) S.povPitch = 0.12; }
-function clampPitch(p) { return Math.max(S.outdoors && !S.sp ? PITCH_LOW : 0.12, Math.min(1.25, p)); }
+function togglePov() { S.pov = !S.pov; if (S.pov) S.povPitch = CTRL.povInitPitch; }
+function clampPitch(p) { return Math.max(S.outdoors && !S.sp ? PITCH_LOW : CTRL.pitchMin, Math.min(CTRL.pitchMax, p)); }
+
+function applyCameraDrag(dx, dy, touch) {
+  if (!started || paused || S.battle) return;
+  const ix = CTRL.invertX, iy = CTRL.invertY;
+  if (povOn()) {
+    S.camYaw -= dx * (touch ? CTRL.touchPovYaw : CTRL.mousePovYaw) * ix;
+    S.povPitch = clampPov(S.povPitch - dy * (touch ? CTRL.touchPovPitch : CTRL.mousePovPitch) * iy);
+  } else {
+    S.camYaw += dx * (touch ? CTRL.touchYaw : CTRL.mouseYaw) * ix;
+    S.camPitch = clampPitch(S.camPitch + dy * (touch ? CTRL.touchPitch : CTRL.mousePitch) * iy);
+  }
+  markManualCam();
+}
+
 addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.repeat && ['KeyE', 'Space', 'Enter', 'Escape', 'KeyH', 'KeyV', 'KeyM', 'KeyF'].includes(e.code)) return;
-  keys[e.code] = true; onKey(e);
+  keys[e.code] = true;
+  // 裏技：N・H・K の同時押し（押す順は自由）。H だけのときは離したときに操作説明
+  if (e.code === 'KeyH') hSpoiled = !!(keys.KeyN || keys.KeyK);
+  else if ((e.code === 'KeyN' || e.code === 'KeyK') && keys.KeyH) hSpoiled = true;
+  if (keys.KeyN && keys.KeyH && keys.KeyK) { if (!chordDone) { chordDone = true; hSpoiled = true; toggleDrone(); } return; }
+  onKey(e);
 });
-addEventListener('keyup', e => { keys[e.code] = false; });
+addEventListener('keyup', e => {
+  keys[e.code] = false;
+  if (!keys.KeyN && !keys.KeyH && !keys.KeyK) chordDone = false;
+  if (e.code === 'KeyH') { const sp = hSpoiled; hSpoiled = false; if (!sp) helpKey(); }
+});
+let chordDone = false, hSpoiled = false;
+function helpKey() {
+  if (!started || S.battle || document.getElementById('result').style.display === 'flex') return;
+  if (menu) closeMenu(); if (mapOpen) toggleMap(); togglePause();
+}
+
 let drag = null;
-canvas.addEventListener('pointerdown', e => { if (e.pointerType === 'touch') return; drag = { x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); });
-canvas.addEventListener('pointermove', e => { if (!drag) return; if (povOn()) { S.camYaw -= (e.clientX - drag.x) * 0.005; S.povPitch = clampPov(S.povPitch - (e.clientY - drag.y) * 0.005); } else { S.camYaw += (e.clientX - drag.x) * 0.006; S.camPitch = clampPitch(S.camPitch + (e.clientY - drag.y) * 0.004); } drag = { x: e.clientX, y: e.clientY }; });
-canvas.addEventListener('pointerup', () => { drag = null; });
-canvas.addEventListener('wheel', e => { if (povOn()) return; S.camDist = Math.max(3.5, Math.min(24, S.camDist * (1 + Math.sign(e.deltaY) * 0.1))); }, { passive: true });
+let resetTouch = null;
+function clearInputs() {
+  for (const k in keys) keys[k] = false;
+  chordDone = false; hSpoiled = false;
+  drag = null;
+  if (resetTouch) resetTouch();
+}
+addEventListener('blur', clearInputs);
+document.addEventListener('visibilitychange', () => { if (document.hidden) clearInputs(); });
+
+// マウス：左・右ドラッグでカメラ回転（canvas 上の右クリックメニューは抑止）・ホイールで滑らかに寄り引き
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+canvas.addEventListener('pointerdown', e => {
+  if (e.pointerType === 'touch') return;
+  if (e.button !== 0 && e.button !== 2) return;
+  drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+  try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+});
+canvas.addEventListener('pointermove', e => {
+  if (!drag || e.pointerId !== drag.id) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  drag.x = e.clientX; drag.y = e.clientY;
+  if (dx || dy) applyCameraDrag(dx, dy, false);
+});
+const endDrag = e => { if (drag && e.pointerId === drag.id) drag = null; };
+canvas.addEventListener('pointerup', endDrag);
+canvas.addEventListener('pointercancel', endDrag);
+canvas.addEventListener('wheel', e => {
+  if (!started || povOn() || paused || S.battle) return;
+  if (Math.abs(S.camDist - S.camDistLast) > 1e-4) S.camDistTarget = S.camDist;
+  const norm = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaMode === 2 ? e.deltaY * 300 : e.deltaY;
+  const steps = Math.max(-1.5, Math.min(1.5, norm / 100));
+  S.camDistTarget = Math.max(CTRL.camDistMin, Math.min(CTRL.camDistMax, S.camDistTarget * Math.pow(1 + CTRL.zoomStep, steps)));
+}, { passive: true });
 
 // スマホ
 const isTouch = matchMedia('(pointer:coarse)').matches;
@@ -1459,18 +1655,37 @@ const pad = { x: 0, y: 0, id: null, dash: false };
 if (isTouch) {
   document.getElementById('pad').style.display = 'block'; document.getElementById('btns').style.display = 'flex';
   const padEl = document.getElementById('pad'), k = document.getElementById('padk');
+  const endPad = e => { if (!e || e.pointerId === pad.id) { pad.id = null; pad.x = pad.y = 0; k.style.transform = ''; } };
   padEl.addEventListener('pointerdown', e => { pad.id = e.pointerId; padEl.setPointerCapture(e.pointerId); movePad(e); });
   padEl.addEventListener('pointermove', e => { if (e.pointerId === pad.id) movePad(e); });
-  padEl.addEventListener('pointerup', () => { pad.id = null; pad.x = pad.y = 0; k.style.transform = ''; });
+  padEl.addEventListener('pointerup', endPad);
+  padEl.addEventListener('pointercancel', endPad);
   function movePad(e) { const r = padEl.getBoundingClientRect(); let dx = e.clientX - r.left - 70, dy = e.clientY - r.top - 70; const l = Math.hypot(dx, dy); if (l > 55) { dx *= 55 / l; dy *= 55 / l; } pad.x = dx / 55; pad.y = dy / 55; k.style.transform = `translate(${dx}px,${dy}px)`; }
   document.getElementById('bAct').addEventListener('pointerdown', () => act());
-  const bd = document.getElementById('bDash'); bd.addEventListener('pointerdown', () => pad.dash = true); bd.addEventListener('pointerup', () => pad.dash = false);
+  const bd = document.getElementById('bDash');
+  bd.addEventListener('pointerdown', () => { pad.dash = true; });
+  bd.addEventListener('pointerup', () => { pad.dash = false; });
+  bd.addEventListener('pointercancel', () => { pad.dash = false; });
   document.getElementById('bMap').addEventListener('pointerdown', () => toggleMap());
   document.getElementById('bPov').addEventListener('pointerdown', () => togglePov());
   let tc = null;
-  canvas.addEventListener('pointerdown', e => { if (e.pointerType === 'touch') { tc = { id: e.pointerId, x: e.clientX, y: e.clientY }; } });
-  canvas.addEventListener('pointermove', e => { if (tc && e.pointerId === tc.id) { if (povOn()) { S.camYaw -= (e.clientX - tc.x) * 0.007; S.povPitch = clampPov(S.povPitch - (e.clientY - tc.y) * 0.007); } else { S.camYaw += (e.clientX - tc.x) * 0.008; S.camPitch = clampPitch(S.camPitch + (e.clientY - tc.y) * 0.005); } tc.x = e.clientX; tc.y = e.clientY; } });
-  canvas.addEventListener('pointerup', e => { if (tc && e.pointerId === tc.id) tc = null; });
+  canvas.addEventListener('pointerdown', e => {
+    if (e.pointerType !== 'touch' || tc !== null) return;
+    // 画面の右半分（touchAreaRatio）でのドラッグだけをカメラ操作にする
+    if (e.clientX < innerWidth * (1 - CTRL.touchAreaRatio)) return;
+    tc = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+  });
+  canvas.addEventListener('pointermove', e => {
+    if (!tc || e.pointerId !== tc.id) return;
+    const dx = e.clientX - tc.x, dy = e.clientY - tc.y;
+    tc.x = e.clientX; tc.y = e.clientY;
+    if (dx || dy) applyCameraDrag(dx, dy, true);
+  });
+  const endTc = e => { if (tc && e.pointerId === tc.id) tc = null; };
+  canvas.addEventListener('pointerup', endTc);
+  canvas.addEventListener('pointercancel', endTc);
+  resetTouch = () => { endPad(); pad.dash = false; tc = null; };
 }
 talkEl.addEventListener('pointerdown', () => nextLine());
 
@@ -1484,7 +1699,7 @@ function onKey(e) {
   if (e.code === 'KeyT') { Q.eve = !Q.eve; applyTOD(); return; }
   if (e.code === 'KeyV' && !menu && !paused) { togglePov(); return; }
   // 操作説明は H（Help）。Esc は開いている画面を閉じるだけ
-  if (e.code === 'KeyH') { if (menu) closeMenu(); if (mapOpen) toggleMap(); togglePause(); return; }
+  if (e.code === 'KeyH') return;   // 操作説明は keyup で（N・H・K の裏技と分けるため）
   if (e.code === 'Escape') { if (menu) return closeMenu(); if (mapOpen) return toggleMap(); if (paused) togglePause(); return; }
   if (paused) return;
   if (menu) {
@@ -1498,7 +1713,7 @@ function onKey(e) {
   if (['Enter', 'Space', 'KeyE'].includes(e.code)) { act(); e.preventDefault(); }
   if (e.code === 'KeyM') toggleMap();
   if (e.code === 'KeyF') { S.fog = !S.fog; document.getElementById('optFog').checked = S.fog; setSky(); }
-  if (e.code === 'KeyC') { S.look = S.look === '2d' ? '3d' : '2d'; document.getElementById('opt2d').checked = S.look === '2d'; }
+  if (e.code === 'KeyC' && !S.drone) { S.look = S.look === '2d' ? '3d' : '2d'; document.getElementById('opt2d').checked = S.look === '2d'; }
 }
 let paused = false;
 function togglePause() { paused = !paused; document.getElementById('pause').style.display = paused ? 'flex' : 'none'; }
@@ -1516,10 +1731,10 @@ document.getElementById('optHi').checked = Q.hi; document.getElementById('optHi'
 document.getElementById('optEve').checked = Q.eve; document.getElementById('optEve').onchange = e => { Q.eve = e.target.checked; applyTOD(); };
 let mapOpen = false;
 function toggleMap() { if (S.sp && !mapOpen) return; mapOpen = !mapOpen; document.getElementById('mapbig').style.display = mapOpen ? 'block' : 'none'; if (mapOpen) drawBigMap(); }
-
 // ============ 調べる ============
 let near = null;
 function findNear() {
+  if (S.drone || S.land) return null;
   const P = { x: S.x, y: S.y };
   const d2 = (x, y) => (x - P.x) ** 2 + (y - P.y) ** 2;
   if (S.sp) {
@@ -1649,9 +1864,9 @@ function transition(label, mid) {
 let bannerT = null;
 function updatePlace() {
   // 外で本館の正面玄関の前（庇のあたり）にいるときは名前を出す
-  const r = S.outdoors ? (Math.abs(S.x + 36) < 9 && Math.abs(S.y - 153) < 12 ? -3 : Math.abs(S.x + 37) < 7 && Math.abs(S.y - 182) < 8 ? -4 : -1) : roomAt(S.f, S.x, S.y);
+  const r = S.outdoors ? (S.drone && S.alt > 2 ? -9 : Math.abs(S.x + 36) < 9 && Math.abs(S.y - 153) < 12 ? -3 : Math.abs(S.x + 37) < 7 && Math.abs(S.y - 182) < 8 ? -4 : -1) : roomAt(S.f, S.x, S.y);
   if (r === S.roomNow) return; S.roomNow = r;
-  let name = S.outdoors ? (r === -3 ? '本館の正面玄関' : r === -4 ? '塔の通用口（4通）' : '情報棟の外') : '';
+  let name = S.outdoors ? (r === -9 ? '上空（ドローン）' : r === -3 ? '本館の正面玄関' : r === -4 ? '塔の通用口（4通）' : '情報棟の外') : '';
   if (r >= 0) { const R = D.rooms[r]; name = R.n; }
   document.getElementById('plF').textContent = S.outdoors ? '外' : S.f;
   if (name) document.getElementById('plN').textContent = name;
@@ -2210,7 +2425,7 @@ function placeBoss() {
   en.position.x = (cx - gx) / L * 0.45; en.position.z = -(cy - gy) / L * 0.45;
   const im = en.material.map.image; if (im) en.scale.x = 1.3 * im.width / im.height;
 }
-function canEnemyAct() { return started && !paused && !S.busy && !S.battle && !S.sp && !menu && !mapOpen && !S.view && document.getElementById('result').style.display !== 'flex'; }
+function canEnemyAct() { return started && !paused && !S.busy && !S.battle && !S.drone && !S.land && !S.sp && !menu && !mapOpen && !S.view && document.getElementById('result').style.display !== 'flex'; }
 function updateEnemies(dt, t) {
   enemiesVisible(); placeBoss();
   const act = canEnemyAct(); if (S.safeT > 0 && act) S.safeT -= dt;
@@ -2446,6 +2661,13 @@ const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
 let started = false;
 function step() {
   const dt = Math.min(clock.getDelta(), 0.05); const t = clock.elapsedTime;
+  // ホイールの寄り引きを滑らかに（場面切り替え等で外から S.camDist が変わったときは同期）
+  if (Math.abs(S.camDist - S.camDistLast) > 1e-4) S.camDistTarget = S.camDist;
+  const distDiff = S.camDistTarget - S.camDist;
+  if (Math.abs(distDiff) > 0.001) S.camDist += distDiff * (1 - Math.exp(-CTRL.zoomSmooth * dt));
+  else S.camDist = S.camDistTarget;
+  S.camDistLast = S.camDist;
+
   if (started && !paused && !S.busy && !S.battle) {
     // 入力 → カメラから見た向きで動く
     let mx = 0, my = 0;
@@ -2453,24 +2675,78 @@ function step() {
     // 矢印で歩いているときの D はダッシュ（右へは歩かない）。WASD だけのときの D は右
     const arrows = keys.ArrowUp || keys.ArrowDown || keys.ArrowLeft || keys.ArrowRight;
     if (keys.KeyA || keys.ArrowLeft) mx -= 1; if ((keys.KeyD && !arrows) || keys.ArrowRight) mx += 1;
-    if (keys.KeyQ) S.camYaw -= 1.8 * dt; if (keys.KeyR) S.camYaw += 1.8 * dt;
-    if (povOn()) { if (keys.KeyZ) S.povPitch = clampPov(S.povPitch + 1.1 * dt); if (keys.KeyX) S.povPitch = clampPov(S.povPitch - 1.1 * dt); }
-    else { if (keys.KeyZ) S.camPitch = clampPitch(S.camPitch - 0.9 * dt); if (keys.KeyX) S.camPitch = clampPitch(S.camPitch + 0.9 * dt); }
+    if (keys.KeyQ) { S.camYaw -= CTRL.keyYawSpeed * dt; markManualCam(); }
+    if (keys.KeyR) { S.camYaw += CTRL.keyYawSpeed * dt; markManualCam(); }
+    if (povOn()) {
+      if (keys.KeyZ) { S.povPitch = clampPov(S.povPitch + CTRL.keyPovPitchSpeed * dt); markManualCam(); }
+      if (keys.KeyX) { S.povPitch = clampPov(S.povPitch - CTRL.keyPovPitchSpeed * dt); markManualCam(); }
+    } else {
+      if (keys.KeyZ) { S.camPitch = clampPitch(S.camPitch - CTRL.keyPitchSpeed * dt); markManualCam(); }
+      if (keys.KeyX) { S.camPitch = clampPitch(S.camPitch + CTRL.keyPitchSpeed * dt); markManualCam(); }
+    }
+    if (S.camManualT > 0) S.camManualT = Math.max(0, S.camManualT - dt);
+
     if (pad.id !== null) { mx += pad.x; my -= pad.y; }
-    const mag = S.view || SWG.active ? 0 : Math.min(1, Math.hypot(mx, my));
-    if (mag > 0.08) {
+    const locked = !!(S.view || SWG.active || S.land);
+    const mag = locked ? 0 : Math.min(1, Math.hypot(mx, my));
+    const hasInput = mag > CTRL.inputDeadzone;
+    let tvx = 0, tvy = 0, ang = S.yaw, targetSpd = 0;
+    const run = keys.ShiftLeft || keys.ShiftRight || pad.dash || (arrows && keys.KeyD);
+    if (hasInput) {
       // カメラの前（モデルの座標）：カメラは camYaw の向きから見ている＝前は camYaw+π
       const fwd = S.camYaw + Math.PI;
-      const ang = fwd + Math.atan2(-mx, my);
-      const run = keys.ShiftLeft || keys.ShiftRight || pad.dash || (arrows && keys.KeyD);
-      const sp = (run ? 7.5 : 4.2) * mag * dt;
-      tryMove(Math.cos(ang) * sp, Math.sin(ang) * sp);
+      ang = fwd + Math.atan2(-mx, my);
+      const scale = (mag - CTRL.inputDeadzone) / (1 - CTRL.inputDeadzone);
+      targetSpd = (S.drone ? (run ? DRONE.fast : DRONE.speed) : (run ? CTRL.runSpeed : CTRL.walkSpeed)) * scale;
+      tvx = Math.cos(ang) * targetSpd;
+      tvy = Math.sin(ang) * targetSpd;
       // 向き（なめらかに）
-      let da = ang - S.yaw; da = Math.atan2(Math.sin(da), Math.cos(da)); S.yaw += da * Math.min(1, dt * 12);
-      S.walkT += dt * (run ? 15 : 10);
+      const da = wrapAngle(ang - S.yaw);
+      S.yaw += da * (1 - Math.exp(-CTRL.turnRate * dt));
       // 絵の左右：画面の右へ進むときは右向き（元の絵は正面）
       if (Math.abs(mx) > 0.2) S.face = mx > 0 ? 1 : -1;
+    }
+    if (locked) {
+      S.vx = 0; S.vy = 0;
+    } else {
+      // 加速・減速（速さを滑らかに）
+      const curSpd = Math.hypot(S.vx, S.vy);
+      const dvx = tvx - S.vx, dvy = tvy - S.vy, dv = Math.hypot(dvx, dvy);
+      if (dv > 0) {
+        const reversing = hasInput && (S.vx * tvx + S.vy * tvy < 0);
+        const rate = hasInput && !reversing && targetSpd >= curSpd ? CTRL.accel : CTRL.decel;
+        const stepV = Math.min(dv, rate * dt);
+        S.vx += (dvx / dv) * stepV;
+        S.vy += (dvy / dv) * stepV;
+      }
+      const moveSpd = Math.hypot(S.vx, S.vy);
+      if (moveSpd > 0.01) {
+        const px0 = S.x, py0 = S.y;
+        tryMove(S.vx * dt, S.vy * dt);
+        if (dt > 1e-5) { S.vx = (S.x - px0) / dt; S.vy = (S.y - py0) / dt; }
+      } else {
+        S.vx = 0; S.vy = 0;
+      }
+    }
+    droneStep(dt, t);
+    const realSpd = Math.hypot(S.vx, S.vy);
+    if (realSpd > 0.15 && !S.drone && !S.land) {
+      const animRate = realSpd <= CTRL.walkSpeed
+        ? CTRL.walkAnimWalk * (realSpd / CTRL.walkSpeed)
+        : CTRL.walkAnimWalk + (CTRL.walkAnimRun - CTRL.walkAnimWalk) * Math.min(1, (realSpd - CTRL.walkSpeed) / Math.max(0.1, CTRL.runSpeed - CTRL.walkSpeed));
+      S.walkT += dt * animRate;
     } else S.walkT = 0;
+
+    // 歩行中はカメラがゆっくり後ろへ回り込む（手動操作直後・停止中・POV・カメラ側へ歩くときは休む）
+    if (CTRL.autoFollowRate > 0 && hasInput && realSpd > CTRL.autoFollowMinMove && S.camManualT <= 0 && !povOn() && !locked) {
+      const inDiff = Math.abs(wrapAngle(ang + Math.PI - S.camYaw));
+      if (inDiff < CTRL.autoFollowBackLimit) {
+        const diff = wrapAngle(S.yaw + Math.PI - S.camYaw);
+        const spdFactor = Math.min(1, realSpd / CTRL.walkSpeed);
+        S.camYaw += diff * (1 - Math.exp(-CTRL.autoFollowRate * spdFactor * dt));
+      }
+    }
+
     if (S.sp) { document.getElementById('plF').textContent = S.ret.f; document.getElementById('plN').textContent = SP[S.sp].title; }
     else updatePlace();
     if (S.spCool > 0) S.spCool -= dt;
@@ -2479,14 +2755,18 @@ function step() {
     if (near) { document.getElementById('prT').textContent = near.label; pr.style.display = 'block'; } else pr.style.display = 'none';
     // ゴールに近づいたら自動で
     if (near && near.t === 'goal' && !S.done && !S.endShown) bossOrEnding();
-  } else if (!S.busy) document.getElementById('prompt').style.display = 'none';
+  } else {
+    S.vx = 0; S.vy = 0; S.walkT = 0;
+    if (!S.busy) document.getElementById('prompt').style.display = 'none';
+  }
   if (S.busy || S.battle) document.getElementById('prompt').style.display = 'none';
 
   // 生活者の絵
-  const z = S.sp ? (S.zoff || 0) : FL[S.f].z;
+  const z = S.sp ? (S.zoff || 0) : FL[S.f].z + (S.alt || 0);
   player.visible = !(S.view && S.view.hidePlayer);
   const bob = S.walkT ? Math.abs(Math.sin(S.walkT)) * 0.09 : Math.sin(t * 2) * 0.015;
   player.position.copy(V(S.x, S.y, z));
+  blob.visible = !(S.alt > 0.3);   // 飛んでいる間は足元の影を消す
   pBody.position.y = bob - (S.sit ? 0.4 : 0);
   const faceYaw = S.view ? Math.atan2(-S.view.pos.z - S.y, S.view.pos.x - S.x) : S.camYaw;
   pBody.rotation.y = -faceYaw - Math.PI / 2;
@@ -2529,34 +2809,42 @@ function step() {
     const eye = V(S.x, S.y, z + 1.55), fwd = S.camYaw + Math.PI, cp = Math.cos(S.povPitch);
     camPos.copy(eye); camLook.copy(eye).add(new THREE.Vector3(Math.cos(fwd) * cp, Math.sin(S.povPitch), -Math.sin(fwd) * cp));
     camera.position.copy(camPos); camera.lookAt(camLook);
+    S.camCurDist = S.camDist;
     CUT.value = 2.5;
   } else {
-  let dist = S.camDist;
-  // 建物の中は 3m の壁の陰に入らないよう、見下ろす角度に下限を設ける
-  let pitch = S.outdoors ? S.camPitch : Math.max(S.camPitch, 0.82);
-  // 見上げ（外だけ）：0.12 より下げると、カメラは地面近くまで下がって寄り、目線が上を向く（0→1）
-  const up = S.outdoors && pitch < 0.12 ? Math.min(1, (0.12 - pitch) / (0.12 - PITCH_LOW)) : 0;
-  if (up > 0) { pitch = 0.12 - 0.1 * up; dist *= 1 - 0.4 * up; }
-  // 壁で引きを縮める（2D の地図で、カメラの方向に歩けない所があれば手前で止める）
-  if (!S.outdoors && wallCut > 10) {
-    for (let d = 0.5; d < dist; d += 0.25) {
-      const qx = S.x + Math.cos(S.camYaw) * Math.cos(pitch) * d, qy = S.y + Math.sin(S.camYaw) * Math.cos(pitch) * d;
-      if (!walkable(S.f, qx, qy)) { dist = Math.max(2.2, d - 0.3); break; }
+    let dist = S.camDist;
+    // 建物の中は 3m の壁の陰に入らないよう、見下ろす角度に下限を設ける
+    let pitch = S.outdoors ? S.camPitch : Math.max(S.camPitch, CTRL.indoorPitchMin);
+    // 見上げ（外だけ）：0.12 より下げると、カメラは地面近くまで下がって寄り、目線が上を向く（0→1）
+    const up = S.outdoors && pitch < CTRL.pitchMin ? Math.min(1, (CTRL.pitchMin - pitch) / (CTRL.pitchMin - PITCH_LOW)) : 0;
+    if (up > 0) { pitch = CTRL.pitchMin - 0.1 * up; dist *= 1 - 0.4 * up; }
+    // 壁で引きを縮める（外は建物の壁へのめり込みを防ぐ／建物の中は wallCut > 10 のとき壁の手前で止める）
+    let wallHit = false;
+    if (S.outdoors) {
+      const clipped = clipCamDist(dist, pitch, CTRL.outWallStep, CTRL.outWallMargin, CTRL.outWallMinDist, z + 1.25);
+      dist = clipped.dist; wallHit = clipped.hit;
+    } else if (wallCut > 10) {
+      const clipped = clipCamDist(dist, pitch, CTRL.inWallStep, CTRL.inWallMargin, CTRL.inWallMinDist);
+      dist = clipped.dist; wallHit = clipped.hit;
     }
-  }
-  const want = target.clone().add(new THREE.Vector3(Math.cos(S.camYaw) * Math.cos(pitch) * dist, Math.sin(pitch) * dist, -Math.sin(S.camYaw) * Math.cos(pitch) * dist));
-  if (wallCut > 10 && !S.outdoors) want.y = Math.min(want.y, z + FL[S.f].h - 0.4);
-  let lookAt = target;
-  CUT.value = up > 0 ? 6 + 10 * up : 0;
-  if (up > 0) {
-    want.y = Math.max(want.y, z + 0.5);
-    // 上を向く角度（いちばん下げて約 70°）＝プレイヤーの真上の点を、カメラからその角度に見える高さに置く
-    const hd = Math.hypot(want.x - target.x, want.z - target.z);
-    lookAt = target.clone(); lookAt.y = want.y + hd * Math.tan(up * 1.22);
-  }
-  camPos.lerp(want, Math.min(1, dt * 8)); camLook.lerp(lookAt, Math.min(1, dt * 10));
-  if (camPos.distanceTo(want) > 30) { camPos.copy(want); camLook.copy(lookAt); }
-  camera.position.copy(camPos); camera.lookAt(camLook);
+    const dRate = dist < S.camCurDist ? CTRL.camPullInSmooth : CTRL.camPullOutSmooth;
+    S.camCurDist += (dist - S.camCurDist) * (1 - Math.exp(-dRate * dt));
+    const useDist = S.camCurDist;
+    const want = target.clone().add(new THREE.Vector3(Math.cos(S.camYaw) * Math.cos(pitch) * useDist, Math.sin(pitch) * useDist, -Math.sin(S.camYaw) * Math.cos(pitch) * useDist));
+    if (wallCut > 10 && !S.outdoors) want.y = Math.min(want.y, z + FL[S.f].h - 0.4);
+    let lookAt = target;
+    CUT.value = up > 0 ? 6 + 10 * up : 0;
+    if (up > 0) {
+      want.y = Math.max(want.y, z + 0.5);
+      // 上を向く角度（いちばん下げて約 70°）＝プレイヤーの真上の点を、カメラからその角度に見える高さに置く
+      const hd = Math.hypot(want.x - target.x, want.z - target.z);
+      lookAt = target.clone(); lookAt.y = want.y + hd * Math.tan(up * 1.22);
+    }
+    const posRate = wallHit ? Math.max(CTRL.camPosSmooth, CTRL.camPullInSmooth) : CTRL.camPosSmooth;
+    camPos.lerp(want, 1 - Math.exp(-posRate * dt));
+    camLook.lerp(lookAt, 1 - Math.exp(-CTRL.camLookSmooth * dt));
+    if (camPos.distanceTo(want) > 30) { camPos.copy(want); camLook.copy(lookAt); S.camCurDist = dist; }
+    camera.position.copy(camPos); camera.lookAt(camLook);
   }
 
   // 動くもの
@@ -2567,20 +2855,158 @@ function step() {
   if (started) { updateEnemies(dt, t); bgmTick(dt); }
   if (started) drawMini();
   for (const l of AVI) l.visible = (t % 1.5) < 0.75;
-  if (!S.sp) updateSun(S.x, S.y, FL[S.f].z, S.outdoors ? 90 : 60);
+  if (!S.sp) updateSun(S.x, S.y, FL[S.f].z + (S.alt || 0), S.outdoors ? 90 : 60);
   draw(S.sp ? SP[S.sp].scene : scene);
 }
-function tryMove(dx, dy) {
-  const n = Math.ceil(Math.hypot(dx, dy) / 0.08);
-  const ok = S.sp ? SP[S.sp].walk : (x, y) => walkable(S.f, x, y);
-  for (let k = 0; k < n; k++) {
-    const sx = dx / n, sy = dy / n;
-    if (ok(S.x + sx, S.y + sy)) { S.x += sx; S.y += sy; }
-    else if (ok(S.x + sx, S.y)) S.x += sx;
-    else if (ok(S.x, S.y + sy)) S.y += sy;
+// ---- 裏技のドローン（N・H・K の同時押し・外だけ・敵は来ない・扉は使えない）----
+S.drone = false; S.alt = 0; S.vz = 0; S.land = null;
+const droneGrp = new THREE.Group(); droneGrp.visible = false; player.add(droneGrp);
+const ROTORS = [];
+{
+  const dk = new THREE.MeshToonMaterial({ color: '#2b3150' }), rd = new THREE.MeshToonMaterial({ color: '#d8342b' });
+  droneGrp.add(new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.14, 0.46), dk));
+  const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.06, 0.16), rd); lamp.position.y = 0.1; droneGrp.add(lamp);
+  for (let i = 0; i < 4; i++) {
+    const a = Math.PI / 4 + i * Math.PI / 2, ax = Math.cos(a) * 0.5, az = Math.sin(a) * 0.5;
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.05, 0.07), dk); arm.position.set(ax / 2, 0, az / 2); arm.rotation.y = -a; droneGrp.add(arm);
+    const rot = new THREE.Group(); rot.position.set(ax, 0.09, az); droneGrp.add(rot);
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(0.26, 20), new THREE.MeshBasicMaterial({ color: '#e8ecf5', transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false }));
+    disc.rotation.x = -Math.PI / 2; rot.add(disc);
+    rot.add(new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.015, 0.05), dk)); ROTORS.push(rot);
   }
+  // 生活者の肩につなぐ2本のひも
+  for (const sx of [-0.2, 0.2]) { const r = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.62, 5), dk); r.position.set(sx, -0.33, 0); droneGrp.add(r); }
+  droneGrp.position.y = 2.02;
+}
+const DRONE = { speed: 9, fast: 17, climb: 6, climbFast: 12, maxAlt: 160 };
+const DRONE_H = 2.4;   // 生活者＋ドローンの高さ
+function droneFloor(x, y) { const k = cellIdx(x, y); return k < 0 ? 1e9 : Math.max(0, OBS[k] - D.ground_z); }
+function droneFree(x, y) {
+  const k = cellIdx(x, y); if (k < 0) return false; if (OBS[k] <= 0) return true;
+  const z = D.ground_z + S.alt; return OBS[k] <= z + 0.25 || OBB[k] >= z + DRONE_H;
+}
+function droneMsg(html, ms) {
+  const el = document.getElementById('drone'); el.innerHTML = '<span>' + html + '</span>'; el.style.display = 'block';
+  clearTimeout(droneMsg.t);
+  if (ms) droneMsg.t = setTimeout(() => { if (S.drone && !S.land) droneBanner(); else el.style.display = 'none'; }, ms);
+}
+function droneBanner() { droneMsg('ドローン飛行中<small>' + (IS_TOUCH ? '' : 'Space・E で上がる　C で下がる　もう一度 N・H・K で着地') + '</small>'); }
+function toggleDrone() {
+  if (!started || paused || S.busy || S.battle || S.sp || S.view || menu || S.land) return;
+  if (S.drone) return startLanding();
+  if (!S.outdoors) return droneMsg('ドローンは外でだけ飛べる', 1800);
+  S.drone = true; S.alt = 0; S.vz = 0; droneGrp.visible = true; S.roomNow = -2;
+  blip(660, 0.08); droneMsg('裏技発見！　ドローンモード', 1600);
+}
+function startLanding() {
+  // 真下が外の地面ならそこへ。屋根の上・植え込みなどは、いちばん近い外の地面へ
+  const m = outMask(), G0 = D.ground_z;
+  const under = (k) => OBB[k] >= G0 + S.alt + DRONE_H;   // せり出しの下にいる（真下へ降りられる）
+  const ok = (x, y) => { const k = cellIdx(x, y); return k >= 0 && m[k] === 1 && OBS[k] <= 0; };
+  const k0 = cellIdx(S.x, S.y);
+  let best = ok(S.x, S.y) || (k0 >= 0 && m[k0] === 1 && under(k0)) ? [S.x, S.y] : null;
+  for (let r = 0.5; !best && r <= 120; r += 0.5) for (let a = 0; a < 48; a++) {
+    const x = S.x + Math.cos(a / 48 * 2 * Math.PI) * r, y = S.y + Math.sin(a / 48 * 2 * Math.PI) * r;
+    if (ok(x, y)) { best = [x, y]; break; }
+  }
+  if (!best) best = [D.start.x, D.start.y];
+  const dist = Math.hypot(best[0] - S.x, best[1] - S.y);
+  S.land = { x0: S.x, y0: S.y, a0: S.alt, x1: best[0], y1: best[1], t: 0, dur: Math.min(4, 0.8 + S.alt / 30 + dist / 15) };
+  droneMsg('着地します', 0);
+}
+function droneStep(dt, t) {
+  if (S.land) {
+    const L = S.land; L.t = Math.min(1, L.t + dt / L.dur);
+    const e = Math.min(1, L.t / 0.7), ee = e * e * (3 - 2 * e);
+    // 横へ動く間は、通り道のいちばん高い屋根より上を保ち、最後の3割で降りる
+    if (L.hop === undefined) {
+      // 今の高さのまま通れるならそのまま。ぶつかるなら通り道のいちばん高い屋根より上へ
+      let clear = true, h = L.a0;
+      for (let u = 0; u <= 1; u += 0.02) { const x = L.x0 + (L.x1 - L.x0) * u, y = L.y0 + (L.y1 - L.y0) * u; if (!droneFree(x, y)) clear = false; h = Math.max(h, droneFloor(x, y) + 1); }
+      L.hop = clear ? L.a0 : h;
+    }
+    S.x = L.x0 + (L.x1 - L.x0) * ee; S.y = L.y0 + (L.y1 - L.y0) * ee;
+    S.alt = L.t < 0.7 ? L.a0 + (L.hop - L.a0) * Math.min(1, L.t / 0.2) : L.hop * (1 - (L.t - 0.7) / 0.3);
+    S.alt = Math.max(S.alt, 0);
+    if (L.t >= 1) { S.land = null; S.drone = false; S.alt = 0; S.vz = 0; droneGrp.visible = false; S.roomNow = -2; document.getElementById('drone').style.display = 'none'; }
+  } else if (S.drone) {
+    const fast = keys.ShiftLeft || keys.ShiftRight;
+    const want = ((keys.Space || keys.KeyE) ? 1 : 0) - (keys.KeyC ? 1 : 0);
+    const tv = want * (fast ? DRONE.climbFast : DRONE.climb);
+    S.vz += (tv - S.vz) * (1 - Math.exp(-6 * dt));
+    const a0 = S.alt; S.alt = Math.max(0, Math.min(DRONE.maxAlt, S.alt + S.vz * dt));
+    const k = cellIdx(S.x, S.y);
+    if (k >= 0 && OBS[k] > 0) {
+      const G0 = D.ground_z, top = OBS[k] - G0, ceil = OBB[k] - G0 - DRONE_H;
+      if (a0 <= ceil + 0.01) { if (S.alt > ceil) { S.alt = Math.max(0, ceil); S.vz = 0; } }   // せり出しの下：天井で止まる
+      else if (S.alt < top) { S.alt = top; if (S.vz < 0) S.vz = 0; }                            // 屋根の上：屋根で止まる
+    }
+  }
+  if (droneGrp.visible) for (let i = 0; i < ROTORS.length; i++) ROTORS[i].rotation.y = t * (i % 2 ? -38 : 38);
 }
 
+function tryMove(dx, dy) {
+  const dist = Math.hypot(dx, dy);
+  if (dist < 1e-6) return;
+  const n = Math.max(1, Math.ceil(dist / CTRL.moveStep));
+  const ok = S.sp ? SP[S.sp].walk : S.drone ? droneFree : (x, y) => walkable(S.f, x, y);
+  const sx = dx / n, sy = dy / n;
+  const stepLen = dist / n;
+  const baseAng = Math.atan2(sy, sx);
+  const stepRad = Math.max(1, CTRL.slideStepDeg) * Math.PI / 180;
+  const maxRad = CTRL.slideMaxDeg * Math.PI / 180;
+  const probeLen = Math.max(stepLen * 3, 0.25);
+
+  // 水平・垂直の壁にぴたり沿わせるための軸方向候補（斜め移動のときだけ使う）
+  const axes = [];
+  if (Math.abs(sx) > 1e-6 && Math.abs(sy) > 1e-6) {
+    const ax = sx > 0 ? 0 : Math.PI;
+    const ay = sy > 0 ? Math.PI / 2 : -Math.PI / 2;
+    axes.push({ diff: Math.abs(wrapAngle(ax - baseAng)), mx: sx, my: 0 });
+    axes.push({ diff: Math.abs(wrapAngle(ay - baseAng)), mx: 0, my: sy });
+    if (axes[1].diff < axes[0].diff) { const tmp = axes[0]; axes[0] = axes[1]; axes[1] = tmp; }
+  }
+
+  for (let k = 0; k < n; k++) {
+    if (ok(S.x + sx, S.y + sy)) { S.x += sx; S.y += sy; continue; }
+    let moved = false;
+    let ai = 0;
+    for (let rad = stepRad; rad <= maxRad + 1e-6; rad += stepRad) {
+      // 現在の探索角より小さいズレで軸方向へ滑れるなら優先する
+      while (ai < axes.length && axes[ai].diff <= rad) {
+        const ax = axes[ai++];
+        if (ax.diff <= maxRad + 1e-6 && ok(S.x + ax.mx, S.y + ax.my)) {
+          S.x += ax.mx; S.y += ax.my; moved = true; break;
+        }
+      }
+      if (moved) break;
+
+      const scale = stepLen * Math.cos(rad);
+      const a1 = baseAng + rad, a2 = baseAng - rad;
+      const x1 = Math.cos(a1) * scale, y1 = Math.sin(a1) * scale;
+      const x2 = Math.cos(a2) * scale, y2 = Math.sin(a2) * scale;
+      const ok1 = ok(S.x + x1, S.y + y1);
+      const ok2 = ok(S.x + x2, S.y + y2);
+      if (ok1 && ok2) {
+        const p1 = ok(S.x + Math.cos(a1) * probeLen, S.y + Math.sin(a1) * probeLen);
+        const p2 = ok(S.x + Math.cos(a2) * probeLen, S.y + Math.sin(a2) * probeLen);
+        if (p2 && !p1) { S.x += x2; S.y += y2; }
+        else { S.x += x1; S.y += y1; }
+        moved = true; break;
+      } else if (ok1) { S.x += x1; S.y += y1; moved = true; break; }
+      else if (ok2) { S.x += x2; S.y += y2; moved = true; break; }
+    }
+    if (!moved) {
+      while (ai < axes.length) {
+        const ax = axes[ai++];
+        if (ax.diff < 1.48 && ok(S.x + ax.mx, S.y + ax.my)) {
+          S.x += ax.mx; S.y += ax.my; moved = true; break;
+        }
+      }
+    }
+    if (!moved) break;
+  }
+}
 // ============ はじまり ============
 enterFloor('3F');
 S.outdoors = true; applyFloorVisibility();
