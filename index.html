@@ -736,10 +736,10 @@ const MAT_OUT = {
   concrete: fx(toon('#d9caa9'), 'concrete'),
   grid: fx(toon('#4b3628'), 'grid'),
   nhk: fx(toon('#d3d6da'), 'city'),
-  tile: fx(toon('#a39389'), 'tile'),
+  tile: fx(toon('#c8b496'), 'tile'),   // 2026-12-08 空撮：明るいベージュ
   lobby: fx(glassStd('#4e5d68', { metalness: 0.35, roughness: 0.06 }), 'lobby'),
-  fascia: toon('#24262b', { side: THREE.DoubleSide }), gray: toon('#bfc2c4'), base: toon('#a59d90'), brown: toon('#6e5d4c'), hallCol: toon('#cdbfa4'), slate: toon('#4f5870'), 
-  roof: toon('#8f969e'), roofGreen: toon('#5f8f57'), hallRoof: toon('#8a8d92'),
+  fascia: toon('#24262b', { side: THREE.DoubleSide }), gray: toon('#bfc2c4'), base: toon('#a59d90'), brown: toon('#6e5d4c'), hallCol: toon('#cdbfa4'), slate: toon('#4f5870'), solar: toon('#2b3a5c'), 
+  roof: toon('#8f969e'), roofGreen: toon('#5f8f57'), hallRoof: toon('#7d3f35'),   // 空撮：赤茶
   white: toon('#f4f6f6', { emissive: '#45484b' }), metal: toon('#3c4047'), dish: toon('#e6e8e9', { emissive: '#1e2022' }), red: toon('#d9362b'),
   aviation: new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 0.25, 0.15) }),
 };
@@ -942,13 +942,20 @@ if (D.campus && D.campus.length) {
           }
         }
       }
-      const pr = prism(P, zg, top); put('tower', pr.walls); put('roof', pr.cap);
+      const pr = prism(P, zg, top); put('tower', pr.walls); put('roofGreen', pr.cap);   // 空撮：塔の屋上は緑
       for (let i = 0; i < P.length; i++) put('metal', boxGeo(P[i][0], P[i][1], P[(i + 1) % P.length][0], P[(i + 1) % P.length][1], 0.35, top, top + 1.1));
       continue;
     }
     const pr = prism(P, G0 - 0.2, top);
     put(wall, wall === 'nhk' ? withBid(pr.walls, 40 + P.length) : pr.walls);
-    put(q.roof === 'green' ? 'roofGreen' : 'roof', pr.cap);
+    put(q.k === 'nhk' || q.roof === 'green' ? 'roofGreen' : 'roof', pr.cap);   // 2026-12-08 空撮：本館の屋上はほぼ緑
+    if (q.k === 'nhk' && area > 2500) {   // 空撮：緑の屋上に太陽光パネルの列（場所・枚数は見当）
+      const xs = P.map(p => p[0]), ys = P.map(p => p[1]), cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+      for (let r = 0; r < 4; r++) for (let c = -3; c <= 3; c++) {
+        const x = cx + c * 4.2, y = cy + 6 + r * 2.6; if (!inPoly(x - 2, y - 1, P) || !inPoly(x + 2, y + 1, P)) continue;
+        const g = new THREE.BoxGeometry(3.8, 0.12, 1.6); g.rotateX(-0.35); g.translate(x, top + 0.7, -y); put('solar', g);
+      }
+    }
     if (area > 200) for (let i = 0; i < P.length; i++) put(q.k === 'tower' ? 'metal' : 'roof', boxGeo(P[i][0], P[i][1], P[(i + 1) % P.length][0], P[(i + 1) % P.length][1], 0.35, top, top + 1.1));
     if (area > 800 && q.k !== 'tower') {
       let s4 = Math.floor(area); const r4 = () => (s4 = (s4 * 48271) % 2147483647) / 2147483647;
@@ -1002,7 +1009,7 @@ if (D.campus && D.campus.length) {
       for (const wx_ of [cx - 1.5, cx + 1.5]) put('metal', box(wx_ - 0.35, cy - 0.95, G0, wx_ + 0.35, cy + 0.95, G0 + 0.5));
     }
   }
-  const MK = { tower: MAT_OUT.tower, concrete: MAT_OUT.concrete, grid: MAT_OUT.grid, nhk: MAT_OUT.nhk, tile: MAT_OUT.tile, lobby: MAT_OUT.lobby, fascia: MAT_OUT.fascia, gray: MAT_OUT.gray, base: MAT_OUT.base, brown: MAT_OUT.brown, hallCol: MAT_OUT.hallCol, slate: MAT_OUT.slate,  roof: MAT_OUT.roof, roofGreen: MAT_OUT.roofGreen, hallRoof: MAT_OUT.hallRoof, white: MAT_OUT.white, metal: MAT_OUT.metal, dish: MAT_OUT.dish, red: MAT_OUT.red };
+  const MK = { tower: MAT_OUT.tower, concrete: MAT_OUT.concrete, grid: MAT_OUT.grid, nhk: MAT_OUT.nhk, tile: MAT_OUT.tile, lobby: MAT_OUT.lobby, fascia: MAT_OUT.fascia, gray: MAT_OUT.gray, base: MAT_OUT.base, brown: MAT_OUT.brown, hallCol: MAT_OUT.hallCol, slate: MAT_OUT.slate, solar: MAT_OUT.solar,  roof: MAT_OUT.roof, roofGreen: MAT_OUT.roofGreen, hallRoof: MAT_OUT.hallRoof, white: MAT_OUT.white, metal: MAT_OUT.metal, dish: MAT_OUT.dish, red: MAT_OUT.red };
   for (const k in add) {
     const gs = add[k].map(g => g.index ? g.toNonIndexed() : g);
     // bid は nhk の壁だけ。ほかは属性をそろえるため外す
@@ -1020,8 +1027,10 @@ const FM = {
   darkbox: fx(toon('#5f636a'), 'darkbox'), darkRib: toon('#6c7077'), louverD: toon('#2b2c2f'),
   tglass: new THREE.MeshStandardMaterial({ color: '#b5d5ea', metalness: 0.25, roughness: 0.04, transparent: true, opacity: 0.38, depthWrite: false }),
   deck: fx(toon('#b98b5e', { side: THREE.DoubleSide }), 'deck'),
+  rib: toon('#e6e7e5'), eave: toon('#c9ccd0', { side: THREE.DoubleSide }),
 };
-const FM_EDGE = { band: true, panel: true, frame: true, darkbox: true };
+const FM_EDGE = { band: true, panel: true, frame: true, darkbox: true, eave: true };
+const EAVE_Z = Math.max(...D.floors.flatMap(f => f.facade.map(e => e[5])), ...(D.facade_extra || []).map(e => e[5]));
 function segBox(A, B, t, z0, z1, ext = 0) {
   const dx = B[0] - A[0], dy = B[1] - A[1], L = Math.hypot(dx, dy); if (L < 0.02) return null;
   const ux = dx / L, uy = dy / L; return boxGeo(A[0] - ux * ext, A[1] - uy * ext, B[0] + ux * ext, B[1] + uy * ext, t, z0, z1);
@@ -1035,9 +1044,18 @@ function facadeParts(e, put) {
   const oA = d => [ax + nx * d, ay + ny * d], oB = d => [bx + nx * d, by + ny * d];
   const along = (t, d = 0) => [ax + ux * t + nx * d, ay + uy * t + ny * d];
   put({ darkbox: 'darkbox', glassband: 'frame' }[st] || 'band', segBox(oA(0.18), oB(0.18), 0.36, z0 - 0.4, z0 + 0.25, 0.18));   // 床の帯
-  if (st === 'ribbed') put('panel', segBox(oA(0.12), oB(0.12), 0.24, z0 + 0.25, z1 - 0.4, 0.12));
-  else if (st === 'darkbox') {
+  if (st === 'ribbed') {
+    put('panel', segBox(oA(0.12), oB(0.12), 0.24, z0 + 0.25, z1 - 0.4, 0.12));
+    // 2026-12-08 久米設計の写真：外壁にびっしり並ぶ横の深いヒレ（間隔・出は見当）
+    for (let k = z0 + 0.55; k < z1 - 0.5; k += 0.5) put('rib', segBox(oA(0.36), oB(0.36), 0.26, k, k + 0.12, 0.05));
+  } else if (st === 'darkbox') {
     put('darkbox', segBox(oA(0.12), oB(0.12), 0.24, z0 + 0.25, z1 - 0.4, 0.12));
+    if (z1 >= EAVE_Z - 0.6) {   // 2026-12-08 写真：てっぺんの箱に張り出した格子の庇（二段）。出・厚さは見当
+      for (const [d, zz] of [[2.4, z1 - 0.1], [1.6, z1 - 2.6]]) {
+        put('eave', segBox(oA(d / 2), oB(d / 2), d, zz - 0.35, zz, d / 2));
+        const ng = Math.max(2, Math.floor(L / 0.7)); for (let j = 0; j <= ng; j++) put('mullion', segBox(along(L * j / ng, 0.2), along(L * j / ng, d), 0.05, zz - 0.5, zz - 0.35));
+      }
+    }
     for (let k = z0 + 0.45; k < z1 - 0.4; k += 0.4) put('darkRib', segBox(oA(0.28), oB(0.28), 0.1, k, k + 0.08, 0.1));
   } else if (st === 'louver_dark') {
     put('glassDark', segBox(oA(-0.6), oB(-0.6), 0.03, z0 + 0.25, z1 - 0.4));
@@ -1053,14 +1071,21 @@ function facadeParts(e, put) {
     const n = Math.max(1, Math.floor(L / 1.8)); for (let j = 0; j <= n; j++) put('mullion', segBox(along(L * j / n, 0), along(L * j / n, 0.15), 0.06, z0 + 0.25, z1 - 0.4));
   }
 }
-const PLANTER_MAT = { planter: toon('#e4e4e1'), plant: fx(toon('#5d9a4f'), 'plant'), rail: FM.tglass };
+const PLANTER_MAT = { planter: toon('#e4e4e1'), plant: fx(toon('#5d9a4f'), 'plant'), rail: FM.tglass, bush: toon('#4f8a45', { flatShading: true }) };
 function planterParts(fn) {
-  const out = { planter: [], plant: [], rail: [] };
+  const out = { planter: [], plant: [], rail: [], bush: [] };
   for (const [f, p, q, z, nx, ny] of (D.planters || [])) {
     if (f !== fn) continue;
     const pi = [p[0] - nx * 0.45, p[1] - ny * 0.45], qi = [q[0] - nx * 0.45, q[1] - ny * 0.45];
     out.planter.push(segBox(pi, qi, 0.7, z, z + 0.55)); out.plant.push(segBox(pi, qi, 0.6, z + 0.55, z + 0.85));
     out.rail.push(segBox(p, q, 0.02, z + 0.06, z + 1.15));
+    // 2026-12-08 写真：テラスの植え込みに低木がこんもり茂る。ところどころに丸い茂み
+    const L = Math.hypot(qi[0] - pi[0], qi[1] - pi[1]); let sd = (Math.floor(Math.abs(p[0] * 13 + p[1] * 7) * 100) % 2147483646) + 1;
+    const rr = () => (sd = (sd * 48271) % 2147483647) / 2147483647;
+    for (let t = 0.5; t < L - 0.3; t += 0.8 + rr() * 0.7) {
+      const r = 0.55 + rr() * 0.45, x = pi[0] + (qi[0] - pi[0]) * t / L, y = pi[1] + (qi[1] - pi[1]) * t / L;
+      const g = new THREE.IcosahedronGeometry(r, 0); g.scale(1, 0.8 + rr() * 0.5, 1); g.translate(x, z + 0.75 + r * 0.6, -y); out.bush.push(g);
+    }
   }
   return out;
 }
