@@ -330,14 +330,11 @@ const cellIdx = (x, y) => {
 };
 // 塔の東の足もとの低い棟（4通の入る白い帯の棟・2026-12-07 ユーザーの写真から）。歩いて通り抜けないように地図から外す
 const TOWER_WING = { x0: -42.6, x1: -36.2, y0: 167.0, y1: 197.2, top: D.ground_z + 9.2 };
-// 4通の前の駐車場を囲うフェンス（写真：緑のパネル＋金網。西の端は通れる）。線分 [x0,y0,x1,y1]
-const FENCE_4TSU = [[-24, 185, -24, 197.6], [-24, 185, -32.5, 185]];
 const CARS_4TSU = [[-30.5, 188.5], [-30.5, 191.6], [-30.5, 194.7]];   // 駐車場の白いバン（中心）
 for (const nm of ['3F']) if (FL[nm]) {
   const W_ = TOWER_WING, m = FL[nm].walkMask;
   for (let y = W_.y0; y <= W_.y1; y += RES / 2) for (let x = W_.x0; x <= W_.x1; x += RES / 2) { const k = cellIdx(x, y); if (k >= 0) m[k] = 0; }
   for (const [cx, cy] of CARS_4TSU) for (let y = cy - 0.9; y <= cy + 0.9; y += RES / 2) for (let x = cx - 2.4; x <= cx + 2.4; x += RES / 2) { const k = cellIdx(x, y); if (k >= 0) m[k] = 0; }
-  for (const [ax, ay, bx, by] of FENCE_4TSU) { const L = Math.hypot(bx - ax, by - ay); for (let t = 0; t <= L; t += RES / 2) for (const o of [-0.2, 0, 0.2]) { const nx = -(by - ay) / L, ny = (bx - ax) / L, k = cellIdx(ax + (bx - ax) * t / L + nx * o, ay + (by - ay) * t / L + ny * o); if (k >= 0) m[k] = 0; } }
 }
 const walkable = (f, x, y) => { const k = cellIdx(x, y); return k >= 0 && FL[f].walkMask[k] === 1; };
 const walkableBase = walkable;
@@ -741,7 +738,7 @@ const MAT_OUT = {
   nhk: fx(toon('#d3d6da'), 'city'),
   tile: fx(toon('#a39389'), 'tile'),
   lobby: fx(glassStd('#4e5d68', { metalness: 0.35, roughness: 0.06 }), 'lobby'),
-  fascia: toon('#24262b', { side: THREE.DoubleSide }), gray: toon('#bfc2c4'), base: toon('#a59d90'), brown: toon('#6e5d4c'), fenceG: toon('#2f9a4a'), fenceM: new THREE.MeshLambertMaterial({ color: '#9aa1a8', transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide }),
+  fascia: toon('#24262b', { side: THREE.DoubleSide }), gray: toon('#bfc2c4'), base: toon('#a59d90'), brown: toon('#6e5d4c'), 
   roof: toon('#8f969e'), roofGreen: toon('#5f8f57'), hallRoof: toon('#8a8d92'),
   white: toon('#f4f6f6', { emissive: '#45484b' }), metal: toon('#3c4047'), dish: toon('#e6e8e9', { emissive: '#1e2022' }), red: toon('#d9362b'),
   aviation: new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 0.25, 0.15) }),
@@ -963,8 +960,8 @@ if (D.campus && D.campus.length) {
     put('concrete', box(wx, 144, G0 - 0.2, wx + 6, 162, G0 + 0.12));
   }
   // 塔（ガラスの棟）の足もとの低い棟と通用口「4通」（2026-12-07・ユーザーの写真2枚。塔の東の中庭から西を見た向き）。
-  // 上から：縦の目地の白い帯・黒い横長の窓・細い白い帯・引っ込んだ1階。4通は右（北）の端の黒い庇の下で、前はフェンスで囲った駐車場。
-  // 左（南）の端にもう一つの入口と白い看板。大きさ・位置は写真からの見当。当たり判定は TOWER_WING・FENCE_4TSU
+  // 上から：縦の目地の白い帯・黒い横長の窓・細い白い帯・引っ込んだ1階。4通は右（北）の端の黒い庇の下で、前にワゴン車が止まっている（写真3枚目・フェンスは描かない＝ユーザー指示）。
+  // 左（南）の端にもう一つの入口と白い看板。大きさ・位置は写真からの見当。当たり判定は TOWER_WING・CARS_4TSU
   {
     const W_ = TOWER_WING, x0 = W_.x0, x1 = W_.x1, y0 = W_.y0, y1 = W_.y1, zt = W_.top, xf = x1 - 1.2;
     put('gray', box(x0, y0, G0 - 0.2, xf, y1, G0 + 3.8));                                  // 1階（引っ込む）
@@ -984,14 +981,6 @@ if (D.campus && D.campus.length) {
     for (let y = ya; y <= yb + 0.01; y += 1.675) put('metal', box(xf + 0.2, y - 0.06, G0, xf + 0.35, y + 0.06, G0 + 2.8));
     put('fascia', box(x1, ya - 2, G0 + 3.2, x1 + 3.2, y1 + 0.3, G0 + 3.6));
     put('concrete', box(xf, ya - 1, G0 - 0.2, x1 + 2.5, yb + 1, G0 + 0.12));
-    // フェンス：下に緑のパネル（白い木の模様は省く）・上は金網・柱
-    for (const [ax, ay, bx, by] of FENCE_4TSU) {
-      put('fenceG', boxGeo(ax, ay, bx, by, 0.06, G0, G0 + 0.85));
-      put('fenceM', boxGeo(ax, ay, bx, by, 0.03, G0 + 0.85, G0 + 1.9));
-      put('metal', boxGeo(ax, ay, bx, by, 0.06, G0 + 1.85, G0 + 1.95));
-      const L = Math.hypot(bx - ax, by - ay);
-      for (let t = 0; t <= L + 0.01; t += 2.5) { const x = ax + (bx - ax) * t / L, y = ay + (by - ay) * t / L; put('metal', box(x - 0.05, y - 0.05, G0, x + 0.05, y + 0.05, G0 + 2.0)); }
-    }
     // 駐車場の車（白いバン・簡単な箱）
     for (const [cx, cy] of CARS_4TSU) {
       put('white', box(cx - 2.4, cy - 0.9, G0 + 0.35, cx + 2.4, cy + 0.9, G0 + 2.0));
@@ -999,13 +988,13 @@ if (D.campus && D.campus.length) {
       for (const wx_ of [cx - 1.5, cx + 1.5]) put('metal', box(wx_ - 0.35, cy - 0.95, G0, wx_ + 0.35, cy + 0.95, G0 + 0.5));
     }
   }
-  const MK = { tower: MAT_OUT.tower, concrete: MAT_OUT.concrete, grid: MAT_OUT.grid, nhk: MAT_OUT.nhk, tile: MAT_OUT.tile, lobby: MAT_OUT.lobby, fascia: MAT_OUT.fascia, gray: MAT_OUT.gray, base: MAT_OUT.base, brown: MAT_OUT.brown, fenceG: MAT_OUT.fenceG, fenceM: MAT_OUT.fenceM, roof: MAT_OUT.roof, roofGreen: MAT_OUT.roofGreen, hallRoof: MAT_OUT.hallRoof, white: MAT_OUT.white, metal: MAT_OUT.metal, dish: MAT_OUT.dish, red: MAT_OUT.red };
+  const MK = { tower: MAT_OUT.tower, concrete: MAT_OUT.concrete, grid: MAT_OUT.grid, nhk: MAT_OUT.nhk, tile: MAT_OUT.tile, lobby: MAT_OUT.lobby, fascia: MAT_OUT.fascia, gray: MAT_OUT.gray, base: MAT_OUT.base, brown: MAT_OUT.brown,  roof: MAT_OUT.roof, roofGreen: MAT_OUT.roofGreen, hallRoof: MAT_OUT.hallRoof, white: MAT_OUT.white, metal: MAT_OUT.metal, dish: MAT_OUT.dish, red: MAT_OUT.red };
   for (const k in add) {
     const gs = add[k].map(g => g.index ? g.toNonIndexed() : g);
     // bid は nhk の壁だけ。ほかは属性をそろえるため外す
     for (const g of gs) { if (k !== 'nhk') g.deleteAttribute('bid'); if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2)); }
     const m = new THREE.Mesh(mergeGeometries(gs), MK[k]); campusGrp.add(m);
-    if (!['lobby', 'fenceM'].includes(k)) campusGrp.add(new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry, 35), new THREE.LineBasicMaterial({ color: '#2a2f3d', transparent: true, opacity: .3 })));
+    if (!['lobby'].includes(k)) campusGrp.add(new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry, 35), new THREE.LineBasicMaterial({ color: '#2a2f3d', transparent: true, opacity: .3 })));
   }
   shadowize(campusGrp);
 }
