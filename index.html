@@ -253,7 +253,7 @@ body.onview #place,body.onview #mm,body.onview #stats,body.onview #date{visibili
   <div class="pan">
     <h2>ひと休み</h2>
     <table>
-      <tr><td>W A S D ／ 矢印</td><td>歩く（Shift で走る）</td></tr>
+      <tr><td>W A S D ／ 矢印</td><td>歩く（Shift で走る。矢印のときは D を押しながらでも走る）</td></tr>
       <tr><td>マウスでドラッグ ／ Q・R</td><td>カメラを回す（ホイールで寄る・引く）</td></tr>
       <tr><td>Z ／ X</td><td>外にいるとき：見上げる ／ 見下ろす（マウスなら上へドラッグで見上げる）</td></tr>
       <tr><td>E ／ Space ／ Enter</td><td>調べる・話す・エレベーター</td></tr>
@@ -2399,7 +2399,9 @@ function step() {
     // 入力 → カメラから見た向きで動く
     let mx = 0, my = 0;
     if (keys.KeyW || keys.ArrowUp) my += 1; if (keys.KeyS || keys.ArrowDown) my -= 1;
-    if (keys.KeyA || keys.ArrowLeft) mx -= 1; if (keys.KeyD || keys.ArrowRight) mx += 1;
+    // 矢印で歩いているときの D はダッシュ（右へは歩かない）。WASD だけのときの D は右
+    const arrows = keys.ArrowUp || keys.ArrowDown || keys.ArrowLeft || keys.ArrowRight;
+    if (keys.KeyA || keys.ArrowLeft) mx -= 1; if ((keys.KeyD && !arrows) || keys.ArrowRight) mx += 1;
     if (keys.KeyQ) S.camYaw -= 1.8 * dt; if (keys.KeyR) S.camYaw += 1.8 * dt;
     if (keys.KeyZ) S.camPitch = clampPitch(S.camPitch - 0.9 * dt); if (keys.KeyX) S.camPitch = clampPitch(S.camPitch + 0.9 * dt);
     if (pad.id !== null) { mx += pad.x; my -= pad.y; }
@@ -2408,7 +2410,7 @@ function step() {
       // カメラの前（モデルの座標）：カメラは camYaw の向きから見ている＝前は camYaw+π
       const fwd = S.camYaw + Math.PI;
       const ang = fwd + Math.atan2(-mx, my);
-      const run = keys.ShiftLeft || keys.ShiftRight || pad.dash;
+      const run = keys.ShiftLeft || keys.ShiftRight || pad.dash || (arrows && keys.KeyD);
       const sp = (run ? 7.5 : 4.2) * mag * dt;
       tryMove(Math.cos(ang) * sp, Math.sin(ang) * sp);
       // 向き（なめらかに）
