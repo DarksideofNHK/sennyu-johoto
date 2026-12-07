@@ -336,6 +336,25 @@ for (const nm of ['3F']) if (FL[nm]) {
   for (let y = W_.y0; y <= W_.y1; y += RES / 2) for (let x = W_.x0; x <= W_.x1; x += RES / 2) { const k = cellIdx(x, y); if (k >= 0) m[k] = 0; }
   for (const [cx, cy] of CARS_4TSU) for (let y = cy - 0.9; y <= cy + 0.9; y += RES / 2) for (let x = cx - 2.4; x <= cx + 2.4; x += RES / 2) { const k = cellIdx(x, y); if (k >= 0) m[k] = 0; }
 }
+// 3F の歩ける地図の矩形を歩けなく（v=1 で歩けるように）する
+const block3F = (x0, y0, x1, y1, v = 0) => { const m = FL['3F'].walkMask; for (let y = y0; y <= y1; y += RES / 2) for (let x = x0; x <= x1; x += RES / 2) { const k = cellIdx(x, y); if (k >= 0) m[k] = v; } };
+// 4通の前の引っ込んだ所（黒い庇の下）は扉のガラスの手前まで歩ける
+block3F(TOWER_WING.x1 - 1.2 + 0.5, 183.8, TOWER_WING.x1 + 0.1, 196.4, 1);
+// 植え込み（縁の手すりから内側 0.85m）は歩けない＝地上の植え込みを通り抜けない（2026-12-08）
+for (const [f, p, q, z, nx, ny] of (D.planters || [])) {
+  const m = FL[f] && FL[f].walkMask; if (!m) continue; const L = Math.hypot(q[0] - p[0], q[1] - p[1]);
+  for (let t = 0; t <= L; t += RES / 2) for (let d = -0.85; d <= 0.05; d += RES / 2) { const k = cellIdx(p[0] + (q[0] - p[0]) * t / L + nx * d, p[1] + (q[1] - p[1]) * t / L + ny * d); if (k >= 0) m[k] = 0; }
+}
+// 木の幹（並木・公園の木）。4m 四方のます目に入れて近いものだけ見る
+const TRUNKS = new Map(), BODY_R = 0.3;
+const trunkKey = (i, j) => i * 100003 + j;
+function addTrunk(x, y, r, rank = 0) { const k = trunkKey(Math.floor(x / 4), Math.floor(y / 4)); let a = TRUNKS.get(k); if (!a) TRUNKS.set(k, a = []); a.push(x, y, r, rank); }
+// 幹までのすき間（体の半径込み。負ならめり込んでいる）。画質が低いときは描いている近い 3500 本だけ
+function trunkGap(x, y) {
+  let g = 9; const i0 = Math.floor(x / 4), j0 = Math.floor(y / 4);
+  for (let i = i0 - 1; i <= i0 + 1; i++) for (let j = j0 - 1; j <= j0 + 1; j++) { const a = TRUNKS.get(trunkKey(i, j)); if (a) for (let n = 0; n < a.length; n += 4) if (Q.hi || a[n + 3] < 3500) g = Math.min(g, Math.hypot(x - a[n], y - a[n + 1]) - a[n + 2] - BODY_R); }
+  return g;
+}
 const walkable = (f, x, y) => { const k = cellIdx(x, y); return k >= 0 && FL[f].walkMask[k] === 1; };
 const walkableBase = walkable;
 // 建物の屋根の高さ・下端の地図（街並み・放送センターのほかの棟・情報棟）。OBS 0 は建物なし。
@@ -354,9 +373,12 @@ function heightGrid(gx0, gy0, gw, gh, res) {
   };
   for (const b of D.context || []) fill(b.p, D.ground_z + b.h);
   { const W_ = TOWER_WING; fill([[W_.x0, W_.y0], [W_.x1, W_.y0], [W_.x1, W_.y1], [W_.x0, W_.y1]], W_.top); }
+  for (const [cx, cy] of CARS_4TSU) fill([[cx - 2.4, cy - 0.9], [cx + 2.4, cy - 0.9], [cx + 2.4, cy + 0.9], [cx - 2.4, cy + 0.9]], D.ground_z + 2.0);   // 4通の前のバン
   for (const q of D.campus || []) if (q.k !== 'antenna' && q.top > D.ground_z + 0.5 && q.p.length >= 3) fill(q.p, q.top);
   for (const f of D.floors) if (f.z + f.h > D.ground_z + 0.1) for (const sl of f.slabs || []) for (const t of sl.i) fill(t.map(i => sl.v[i]), f.z + f.h, Math.max(D.ground_z, f.z));
   const idx = (x, y) => { const j = Math.floor((x - gx0) / res), i = Math.floor((y - gy0) / res); return (i < 0 || j < 0 || i >= gh || j >= gw) ? -1 : i * gw + j; };
+  // 4通の前のくぼみ（歩ける所）は庇の下＝低い棟は 3.6m より上だけ
+  for (let y = 183.8; y <= 196.4; y += res / 2) for (let x = TOWER_WING.x1 - 0.7; x <= TOWER_WING.x1 + 0.1; x += res / 2) { const k = idx(x, y); if (k >= 0 && obs[k] <= TOWER_WING.top + 0.01) obb[k] = Math.max(obb[k], D.ground_z + 3.6); }
   return { obs, obb, idx };
 }
 const HG = heightGrid(G.x0, G.y0, GW, GH, RES), OBS = HG.obs, OBB = HG.obb;   // カメラ用（歩ける地図と同じ細かさ）
@@ -766,6 +788,7 @@ const MAT_OUT = {
   // 近い木から並べる（低画質では数を減らす＝前から lo 本だけ描く）
   const [bx0, by0, bx1, by1] = D.bbox; const ccx = (bx0 + bx1) / 2, ccy = (by0 + by1) / 2;
   trees.sort((a, b) => Math.hypot(a[0] - ccx, a[1] - ccy) - Math.hypot(b[0] - ccx, b[1] - ccy));
+  trees.slice(0, 16000).forEach(([x, y, r], i) => addTrunk(x, y, 0.26 * (1 + r * 0.6), i));
   const N = Math.min(trees.length, 16000);
   // 近い木（NN 本）は丸い冠＋影、遠い木は 20 面の冠で影なし（三角形の数を抑える）
   const NN = Math.min(N, 2500);
@@ -817,6 +840,7 @@ const MAT_OUT = {
       const cm = new THREE.InstancedMesh(cg, cutaway(toon('#ffffff')), ST.length), tm = new THREE.InstancedMesh(tg, toon('#5b4636'), ST.length);
       const M4 = new THREE.Matrix4(), q = new THREE.Quaternion(), col = new THREE.Color(), gr = ['#5a9a52', '#68a65c', '#4f8c4a'];
       ST.forEach(([x, y, h, r, v], i) => {
+        addTrunk(x, y, 0.22);
         M4.compose(new THREE.Vector3(x, G + h * 0.62, -y), q, new THREE.Vector3(r, h * 0.42, r)); cm.setMatrixAt(i, M4);
         M4.compose(new THREE.Vector3(x, G, -y), q, new THREE.Vector3(1, h * 0.45, 1)); tm.setMatrixAt(i, M4);
         cm.setColorAt(i, col.set(gr[Math.floor(v * 3) % 3]));
@@ -891,7 +915,7 @@ if (D.campus && D.campus.length) {
       for (let i = 0; i < Pc.length; i++) {
         const [ax, ay] = Pc[i], [bx, by] = Pc[(i + 1) % Pc.length], L = Math.hypot(bx - ax, by - ay);
         const nc = Math.max(1, Math.round(L / 9));
-        for (let k = 0; k < nc; k++) { if (L < 5 && k > 0) break; const t = k / nc, x = ax + (bx - ax) * t, y = ay + (by - ay) * t; put('hallCol', box(x - 1.0, y - 1.0, G0 - 0.2, x + 1.0, y + 1.0, zr)); }
+        for (let k = 0; k < nc; k++) { if (L < 5 && k > 0) break; const t = k / nc, x = ax + (bx - ax) * t, y = ay + (by - ay) * t; put('hallCol', box(x - 1.0, y - 1.0, G0 - 0.2, x + 1.0, y + 1.0, zr)); block3F(x - 1.0, y - 1.0, x + 1.0, y + 1.0); }
       }
       const Pb = scaleP(P, 1 + 1.2 / rmean), Ps = scaleP(P, 1 + 1.9 / rmean);
       pr = prism(Pb, zr, zr + 1.3); put('slate', pr.walls);                                   // 青灰色の帯
@@ -976,7 +1000,7 @@ if (D.campus && D.campus.length) {
   // 本館の東の壁（x≈−42.4）に、ガラスの入口・方立て・張り出した白い庇・低い段。地面は今の高さのまま
   {
     const wx = -42.43, ya = 146, yb = 160, zt = G0 + 4.0;   // 南の PLATEAU の箱（y 110〜142）と重ならないよう北へ
-    put('lobby', box(wx - 0.3, ya, G0, wx + 0.35, yb, zt));
+    put('lobby', box(wx - 0.3, ya, G0, wx + 0.35, yb, zt)); block3F(wx - 0.3, ya - 0.1, wx + 0.55, yb + 0.1);
     for (let y = ya; y <= yb + 0.01; y += 2) put('metal', box(wx + 0.3, y - 0.07, G0, wx + 0.5, y + 0.07, zt));
     put('metal', box(wx + 0.3, ya, G0 + 2.55, wx + 0.5, yb, G0 + 2.7));
     put('metal', box(wx + 0.3, ya, zt - 0.15, wx + 0.5, yb, zt + 0.1));
@@ -1991,7 +2015,7 @@ function transition(label, mid) {
 let bannerT = null;
 function updatePlace() {
   // 外で本館の正面玄関の前（庇のあたり）にいるときは名前を出す
-  const r = S.outdoors ? (S.drone && S.alt > 2 ? -9 : S.perch != null ? (S.perch > 0.5 ? -10 : -11) : S.drone ? -1 : Math.abs(S.x + 36) < 9 && Math.abs(S.y - 153) < 12 ? -3 : Math.abs(S.x + 31) < 5.5 && Math.abs(S.y - 190) < 8 ? -4 : -1) : roomAt(S.f, S.x, S.y);
+  const r = S.outdoors ? (S.drone && S.alt > 2 ? -9 : S.perch > 0.5 ? -10 : S.drone ? -1 : Math.abs(S.x + 36) < 9 && Math.abs(S.y - 153) < 12 ? -3 : S.x > -37.3 && S.x < -25.5 && Math.abs(S.y - 190) < 8 ? -4 : S.perch != null ? -11 : -1) : roomAt(S.f, S.x, S.y);
   if (r === S.roomNow) return; S.roomNow = r;
   let name = S.outdoors ? (r === -9 ? '上空（ドローン）' : r === -10 ? '屋上' : r === -11 ? '街なか' : r === -3 ? '本館の正面玄関' : r === -4 ? '塔の通用口（4通）' : '情報棟の外') : '';
   if (r >= 0) { const R = D.rooms[r]; name = R.n; }
@@ -2857,6 +2881,7 @@ function step() {
       }
     }
     droneStep(dt, t);
+    if (S.outdoors && !S.sp && !S.drone && !S.land && S.perch == null && cellIdx(S.x, S.y) < 0) { S.perch = 0; S.roomNow = -2; }
     if (S.perch != null && S.perch < 0.05) { const k = cellIdx(S.x, S.y); if (k >= 0 && outMask()[k] === 1) { S.perch = null; S.alt = 0; S.roomNow = -2; } }
     const realSpd = Math.hypot(S.vx, S.vy);
     if (realSpd > 0.15 && !S.drone && !S.land) {
@@ -3163,11 +3188,31 @@ function droneStep(dt, t) {
   if (droneGrp.visible) for (let i = 0; i < ROTORS.length; i++) ROTORS[i].rotation.y = t * (i % 2 ? -38 : 38);
 }
 
+const BODY_OFF = [[1, 0], [-1, 0], [0, 1], [0, -1], [0.7071, 0.7071], [0.7071, -0.7071], [-0.7071, 0.7071], [-0.7071, -0.7071]];
+// 体のまわり8点のうち歩ける数（8＝ぶつかっていない）から、幹へのめり込みを引く
+function bodyScore(ok, x, y) {
+  let n = 0; for (const [a, b] of BODY_OFF) if (ok(x + a * BODY_R, y + b * BODY_R)) n++;
+  return n + (S.perch > 0.5 ? 0 : 10 * Math.min(0, trunkGap(x, y)));
+}
+// 敷地の地図の外：建物のない地面なら歩ける（街なか）
+function cityGround(x, y) { return flyGrid().idx(x, y) >= 0 && surfBelow(x, y, 0) === 0; }
+// 壁の外向きの向き（まわり 16 方向・0.45m で歩けない所の反対）。開けた所・細い通路の真ん中では null
+const WN_DIR = Array.from({ length: 16 }, (_, i) => [Math.cos(i * Math.PI / 8), Math.sin(i * Math.PI / 8)]);
+function wallNormal(ok, x, y) {
+  let nx = 0, ny = 0, hit = 0;
+  for (const [a, b] of WN_DIR) if (!ok(x + a * 0.45, y + b * 0.45)) { nx -= a; ny -= b; hit++; }
+  const L = Math.hypot(nx, ny); return hit && L > 0.9 ? [nx / L, ny / L] : null;
+}
 function tryMove(dx, dy) {
   const dist = Math.hypot(dx, dy);
   if (dist < 1e-6) return;
   const n = Math.max(1, Math.ceil(dist / CTRL.moveStep));
-  const ok = S.sp ? SP[S.sp].walk : S.drone ? droneFree : S.perch != null ? perchFree : (x, y) => walkable(S.f, x, y);
+  const base = S.sp ? SP[S.sp].walk : S.drone ? droneFree : S.perch != null ? perchFree
+    : S.outdoors ? (x, y) => walkable(S.f, x, y) || (cellIdx(x, y) < 0 && cityGround(x, y)) : (x, y) => walkable(S.f, x, y);
+  // 外を歩くときは体の幅（半径 0.3m）で壁・柱・幹に当たる。すでにめり込んでいる所からは、浅くなる向きにだけ動ける
+  const body = S.outdoors && !S.sp && !S.drone;
+  let cur = body ? bodyScore(base, S.x, S.y) : 0;
+  const ok = body ? (x, y) => { if (!base(x, y)) return false; const s = bodyScore(base, x, y); return s >= 8 || s >= cur - 1e-6; } : base;
   const sx = dx / n, sy = dy / n;
   const stepLen = dist / n;
   const baseAng = Math.atan2(sy, sx);
@@ -3186,8 +3231,21 @@ function tryMove(dx, dy) {
   }
 
   for (let k = 0; k < n; k++) {
+    if (body && k) cur = bodyScore(base, S.x, S.y);
     if (ok(S.x + sx, S.y + sy)) { S.x += sx; S.y += sy; continue; }
     let moved = false;
+    // 壁の向きをまわりの歩けなさから見積もり、壁に沿う成分だけ進む（斜めの壁は地図の 0.25m の段々で引っかかる・2026-12-08）
+    const wn = wallNormal(ok, S.x, S.y);
+    if (wn) {
+      const d = sx * wn[0] + sy * wn[1];
+      if (d < 0) {
+        const tx = sx - d * wn[0], ty = sy - d * wn[1];
+        if (Math.hypot(tx, ty) > stepLen * 0.08) for (const push of [0, 0.03, 0.07]) {
+          if (ok(S.x + tx + wn[0] * push, S.y + ty + wn[1] * push)) { S.x += tx + wn[0] * push; S.y += ty + wn[1] * push; moved = true; break; }
+        }
+        if (moved) continue;
+      }
+    }
     let ai = 0;
     for (let rad = stepRad; rad <= maxRad + 1e-6; rad += stepRad) {
       // 現在の探索角より小さいズレで軸方向へ滑れるなら優先する
@@ -3253,6 +3311,7 @@ function start() {
   document.getElementById('title').style.display = 'none'; document.body.classList.remove('intitle');
   camPos.copy(camera.position); camLook.copy(V(S.x, S.y, D.ground_z));
   S.t0 = performance.now(); S.busy = false; drawStatus();
+  setTimeout(() => flyGrid(), 1500);
   renderer.setAnimationLoop(step);
   setTimeout(() => say(OPENING.map(l => l[2].includes('{HELP}') ? [l[0], l[1], l[2].replace('{HELP}', isTouch ? '左上の［？ 操作説明］' : '［H］')] : l)), 700);
 }
