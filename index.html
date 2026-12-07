@@ -265,7 +265,7 @@ body.pov #povMark{display:block}
   <div class="pan">
     <h2>ひと休み</h2>
     <table>
-      <tr><td>W A S D ／ 矢印</td><td>歩く（Shift で走る。矢印のときは D を押しながらでも走る）</td></tr>
+      <tr><td>矢印 ／ W A S D</td><td>歩く（Shift で走る。矢印で歩きながら D を押しても走る）</td></tr>
       <tr><td>左・右ドラッグ ／ Q・R</td><td>カメラを回す・歩くと後ろへ回り込む（ホイールで寄る・引く／スマホは右半分）</td></tr>
       <tr><td>Z ／ X</td><td>外にいるとき：見上げる ／ 見下ろす（上へドラッグでも見上げる）</td></tr>
       <tr><td>V</td><td>POV（自分の目線）に切り替え（ドラッグ・Z／X で真上近くまで見上げられる）</td></tr>
@@ -1613,18 +1613,31 @@ addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.repeat && ['KeyE', 'Space', 'Enter', 'Escape', 'KeyH', 'KeyV', 'KeyM', 'KeyF'].includes(e.code)) return;
   keys[e.code] = true;
-  // 裏技：N・H・K の同時押し（押す順は自由）。H だけのときは離したときに操作説明
-  if (e.code === 'KeyH') hSpoiled = !!(keys.KeyN || keys.KeyK);
-  else if ((e.code === 'KeyN' || e.code === 'KeyK') && keys.KeyH) hSpoiled = true;
-  if (keys.KeyN && keys.KeyH && keys.KeyK) { if (!chordDone) { chordDone = true; hSpoiled = true; toggleDrone(); } return; }
+  // 裏技：N・H・K の同時押し。押す順は自由・3つを押しっぱなしにしなくても、0.6 秒のうちに3つそろえば効く
+  if (e.code in chordT && !e.repeat) {
+    const now = performance.now(); chordT[e.code] = now;
+    if (e.code !== 'KeyH' && now - chordT.KeyH < CHORD_MS) hSpoiled = true;
+    if (e.code === 'KeyH') hSpoiled = now - chordT.KeyN < CHORD_MS || now - chordT.KeyK < CHORD_MS;
+    if (Object.values(chordT).every(v => now - v < CHORD_MS)) {
+      for (const k in chordT) chordT[k] = -1e9;
+      hSpoiled = true; clearTimeout(helpTimer); helpTimer = null;
+      if (paused && now - helpAt < CHORD_MS + 400) togglePause();   // H で先に開いた操作説明は閉じてから飛ぶ
+      toggleDrone(true); return;
+    }
+  }
   onKey(e);
 });
 addEventListener('keyup', e => {
   keys[e.code] = false;
-  if (!keys.KeyN && !keys.KeyH && !keys.KeyK) chordDone = false;
-  if (e.code === 'KeyH') { const sp = hSpoiled; hSpoiled = false; if (!sp) helpKey(); }
+  // H だけ：離して少し待ち、そのあいだに N・K が来なければ操作説明
+  if (e.code === 'KeyH') {
+    const sp = hSpoiled; hSpoiled = false; if (sp) return;
+    const tH = chordT.KeyH; clearTimeout(helpTimer);
+    helpTimer = setTimeout(() => { helpTimer = null; if (chordT.KeyN < tH && chordT.KeyK < tH) { const was = paused; helpKey(); if (!was && paused) helpAt = performance.now(); } }, 300);
+  }
 });
-let chordDone = false, hSpoiled = false;
+const CHORD_MS = 600, chordT = { KeyN: -1e9, KeyH: -1e9, KeyK: -1e9 };
+let hSpoiled = false, helpTimer = null, helpAt = -1e9;
 function helpKey() {
   if (!started || S.battle || document.getElementById('result').style.display === 'flex') return;
   if (menu) closeMenu(); if (mapOpen) toggleMap(); togglePause();
@@ -1634,7 +1647,7 @@ let drag = null;
 let resetTouch = null;
 function clearInputs() {
   for (const k in keys) keys[k] = false;
-  chordDone = false; hSpoiled = false;
+  hSpoiled = false; for (const k in chordT) chordT[k] = -1e9;
   drag = null;
   if (resetTouch) resetTouch();
 }
@@ -2689,9 +2702,10 @@ function step() {
     // 入力 → カメラから見た向きで動く
     let mx = 0, my = 0;
     if (keys.KeyW || keys.ArrowUp) my += 1; if (keys.KeyS || keys.ArrowDown) my -= 1;
-    // 矢印で歩いているときの D はダッシュ（右へは歩かない）。WASD だけのときの D は右
+    // D は矢印で歩いている間のダッシュ。D だけでは動かない（W・S と一緒のときだけ斜め右へ）
     const arrows = keys.ArrowUp || keys.ArrowDown || keys.ArrowLeft || keys.ArrowRight;
-    if (keys.KeyA || keys.ArrowLeft) mx -= 1; if ((keys.KeyD && !arrows) || keys.ArrowRight) mx += 1;
+    const dRight = keys.KeyD && !arrows && (keys.KeyW || keys.KeyS);
+    if (keys.KeyA || keys.ArrowLeft) mx -= 1; if (dRight || keys.ArrowRight) mx += 1;
     if (keys.KeyQ) { S.camYaw -= CTRL.keyYawSpeed * dt; markManualCam(); }
     if (keys.KeyR) { S.camYaw += CTRL.keyYawSpeed * dt; markManualCam(); }
     if (povOn()) {
@@ -2947,8 +2961,9 @@ function droneMsg(html, ms) {
   if (ms) droneMsg.t = setTimeout(() => { if (S.drone && !S.land) droneBanner(); else el.style.display = 'none'; }, ms);
 }
 function droneBanner() { droneMsg('ドローン飛行中<small>' + (IS_TOUCH ? '' : 'Space・E で上がる　C で下がる　もう一度 N・H・K で着地') + '</small>'); }
-function toggleDrone() {
-  if (!started || paused || S.busy || S.battle || S.sp || S.view || menu || S.land) return;
+function toggleDrone(byKey) {
+  if (!started || S.battle || S.land) return;
+  if (paused || S.busy || S.sp || S.view || menu || talkEl.style.display === 'block') { if (byKey && !paused) droneMsg('いまはドローンを呼べない', 1400); return; }
   if (S.drone) return startLanding();
   if (!S.outdoors) return droneMsg('ドローンは外でだけ飛べる', 1800);
   flyGrid(); S.drone = true; S.alt = 0; S.vz = 0; droneGrp.visible = true; S.roomNow = -2;
