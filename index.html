@@ -330,23 +330,27 @@ const cellIdx = (x, y) => {
 };
 const walkable = (f, x, y) => { const k = cellIdx(x, y); return k >= 0 && FL[f].walkMask[k] === 1; };
 const walkableBase = walkable;
-// 外のカメラ用：建物の屋根の高さの地図（街並み・放送センターのほかの棟・情報棟）。0 は建物なし
-const OBS = new Float32Array(GW * GH), OBB = new Float32Array(GW * GH).fill(1e9);   // 屋根の高さ・下端（せり出しの下は空いている）
-{
+// 建物の屋根の高さ・下端の地図（街並み・放送センターのほかの棟・情報棟）。OBS 0 は建物なし。
+// 情報棟の上の階のせり出しは下端（OBB）が高い＝下をくぐれる
+function heightGrid(gx0, gy0, gw, gh, res) {
+  const obs = new Float32Array(gw * gh), obb = new Float32Array(gw * gh).fill(1e9);
   const inPoly = (x, y, P) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const xi = P[i][0], yi = P[i][1], xj = P[j][0], yj = P[j][1]; if (((yi > y) !== (yj > y)) && (x < (xj - xi) * (y - yi) / (yj - yi) + xi)) c = !c; } return c; };
   const fill = (P, top, bot = D.ground_z) => {
     let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const q of P) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); }
-    const j0 = Math.max(0, Math.floor((x0 - G.x0) / RES)), j1 = Math.min(GW - 1, Math.floor((x1 - G.x0) / RES));
-    const i0 = Math.max(0, Math.floor((y0 - G.y0) / RES)), i1 = Math.min(GH - 1, Math.floor((y1 - G.y0) / RES));
+    const j0 = Math.max(0, Math.floor((x0 - gx0) / res)), j1 = Math.min(gw - 1, Math.floor((x1 - gx0) / res));
+    const i0 = Math.max(0, Math.floor((y0 - gy0) / res)), i1 = Math.min(gh - 1, Math.floor((y1 - gy0) / res));
     for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
-      const k = i * GW + j; if (OBS[k] >= top && OBB[k] <= bot) continue;
-      if (inPoly(G.x0 + (j + 0.5) * RES, G.y0 + (i + 0.5) * RES, P)) { if (top > OBS[k]) OBS[k] = top; if (bot < OBB[k]) OBB[k] = bot; }
+      const k = i * gw + j; if (obs[k] >= top && obb[k] <= bot) continue;
+      if (inPoly(gx0 + (j + 0.5) * res, gy0 + (i + 0.5) * res, P)) { if (top > obs[k]) obs[k] = top; if (bot < obb[k]) obb[k] = bot; }
     }
   };
   for (const b of D.context || []) fill(b.p, D.ground_z + b.h);
   for (const q of D.campus || []) if (q.k !== 'antenna' && q.top > D.ground_z + 0.5 && q.p.length >= 3) fill(q.p, q.top);
   for (const f of D.floors) if (f.z + f.h > D.ground_z + 0.1) for (const sl of f.slabs || []) for (const t of sl.i) fill(t.map(i => sl.v[i]), f.z + f.h, Math.max(D.ground_z, f.z));
+  const idx = (x, y) => { const j = Math.floor((x - gx0) / res), i = Math.floor((y - gy0) / res); return (i < 0 || j < 0 || i >= gh || j >= gw) ? -1 : i * gw + j; };
+  return { obs, obb, idx };
 }
+const HG = heightGrid(G.x0, G.y0, GW, GH, RES), OBS = HG.obs, OBB = HG.obb;   // カメラ用（歩ける地図と同じ細かさ）
 let OUTM = null;   // 外から歩いて行ける地面（入口と出発点からの塗りつぶし）
 const outMask = () => OUTM || (OUTM = reachMask('3F', D.entrances.map(e => e.out).concat([[D.start.x, D.start.y]])));
 const camBlockedOut = (x, y, h) => { const k = cellIdx(x, y); return k >= 0 && OBS[k] > h - 0.3 && outMask()[k] !== 1; };
@@ -2767,6 +2771,7 @@ function step() {
   const bob = S.walkT ? Math.abs(Math.sin(S.walkT)) * 0.09 : Math.sin(t * 2) * 0.015;
   player.position.copy(V(S.x, S.y, z));
   blob.visible = !(S.alt > 0.3);   // 飛んでいる間は足元の影を消す
+  droneGrp.visible = (S.drone || !!S.land) && !povOn();
   pBody.position.y = bob - (S.sit ? 0.4 : 0);
   const faceYaw = S.view ? Math.atan2(-S.view.pos.z - S.y, S.view.pos.x - S.x) : S.camYaw;
   pBody.rotation.y = -faceYaw - Math.PI / 2;
@@ -2880,10 +2885,13 @@ const ROTORS = [];
 }
 const DRONE = { speed: 9, fast: 17, climb: 6, climbFast: 12, maxAlt: 160 };
 const DRONE_H = 2.4;   // 生活者＋ドローンの高さ
-function droneFloor(x, y) { const k = cellIdx(x, y); return k < 0 ? 1e9 : Math.max(0, OBS[k] - D.ground_z); }
+// 飛べる範囲：放送センターのまわり 1.3km 四方（1m 刻み）。最初に飛んだときに作る
+let FLY = null;
+const flyGrid = () => FLY || (FLY = heightGrid(-650, -550, 1300, 1300, 1));
+function droneFloor(x, y) { const F = flyGrid(), k = F.idx(x, y); return k < 0 ? 1e9 : Math.max(0, F.obs[k] - D.ground_z); }
 function droneFree(x, y) {
-  const k = cellIdx(x, y); if (k < 0) return false; if (OBS[k] <= 0) return true;
-  const z = D.ground_z + S.alt; return OBS[k] <= z + 0.25 || OBB[k] >= z + DRONE_H;
+  const F = flyGrid(), k = F.idx(x, y); if (k < 0) return false; if (F.obs[k] <= 0) return true;
+  const z = D.ground_z + S.alt; return F.obs[k] <= z + 0.25 || F.obb[k] >= z + DRONE_H;
 }
 function droneMsg(html, ms) {
   const el = document.getElementById('drone'); el.innerHTML = '<span>' + html + '</span>'; el.style.display = 'block';
@@ -2895,7 +2903,7 @@ function toggleDrone() {
   if (!started || paused || S.busy || S.battle || S.sp || S.view || menu || S.land) return;
   if (S.drone) return startLanding();
   if (!S.outdoors) return droneMsg('ドローンは外でだけ飛べる', 1800);
-  S.drone = true; S.alt = 0; S.vz = 0; droneGrp.visible = true; S.roomNow = -2;
+  flyGrid(); S.drone = true; S.alt = 0; S.vz = 0; droneGrp.visible = true; S.roomNow = -2;
   blip(660, 0.08); droneMsg('裏技発見！　ドローンモード', 1600);
 }
 function startLanding() {
@@ -2905,13 +2913,13 @@ function startLanding() {
   const ok = (x, y) => { const k = cellIdx(x, y); return k >= 0 && m[k] === 1 && OBS[k] <= 0; };
   const k0 = cellIdx(S.x, S.y);
   let best = ok(S.x, S.y) || (k0 >= 0 && m[k0] === 1 && under(k0)) ? [S.x, S.y] : null;
-  for (let r = 0.5; !best && r <= 120; r += 0.5) for (let a = 0; a < 48; a++) {
+  for (let r = 0.5; !best && r <= 900; r += r < 60 ? 0.5 : 2) for (let a = 0; a < 48; a++) {
     const x = S.x + Math.cos(a / 48 * 2 * Math.PI) * r, y = S.y + Math.sin(a / 48 * 2 * Math.PI) * r;
     if (ok(x, y)) { best = [x, y]; break; }
   }
   if (!best) best = [D.start.x, D.start.y];
   const dist = Math.hypot(best[0] - S.x, best[1] - S.y);
-  S.land = { x0: S.x, y0: S.y, a0: S.alt, x1: best[0], y1: best[1], t: 0, dur: Math.min(4, 0.8 + S.alt / 30 + dist / 15) };
+  S.land = { x0: S.x, y0: S.y, a0: S.alt, x1: best[0], y1: best[1], t: 0, dur: Math.min(7, 0.8 + S.alt / 30 + dist / 25) };
   droneMsg('着地します', 0);
 }
 function droneStep(dt, t) {
@@ -2935,9 +2943,9 @@ function droneStep(dt, t) {
     const tv = want * (fast ? DRONE.climbFast : DRONE.climb);
     S.vz += (tv - S.vz) * (1 - Math.exp(-6 * dt));
     const a0 = S.alt; S.alt = Math.max(0, Math.min(DRONE.maxAlt, S.alt + S.vz * dt));
-    const k = cellIdx(S.x, S.y);
-    if (k >= 0 && OBS[k] > 0) {
-      const G0 = D.ground_z, top = OBS[k] - G0, ceil = OBB[k] - G0 - DRONE_H;
+    const F = flyGrid(), k = F.idx(S.x, S.y);
+    if (k >= 0 && F.obs[k] > 0) {
+      const G0 = D.ground_z, top = F.obs[k] - G0, ceil = F.obb[k] - G0 - DRONE_H;
       if (a0 <= ceil + 0.01) { if (S.alt > ceil) { S.alt = Math.max(0, ceil); S.vz = 0; } }   // せり出しの下：天井で止まる
       else if (S.alt < top) { S.alt = top; if (S.vz < 0) S.vz = 0; }                            // 屋根の上：屋根で止まる
     }
